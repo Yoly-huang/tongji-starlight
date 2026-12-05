@@ -1,4 +1,4 @@
-import {installInteraction} from './interaction.js?v=release32';
+import {installInteraction} from './interaction.js?v=release33';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -74,6 +74,9 @@ for(const o of objects){const kind=o.userData.id[0];if(kind==='S')continue;if(ki
  const near=stairs.reduce((best,p)=>p.position.distanceToSquared(o.position)<best.position.distanceToSquared(o.position)?p:best,stairs[0]);if(near.position.distanceTo(o.position)<.65){o.position.y+=.48;o.position.multiply(new T.Vector3(.90,1,.90));}
  o.userData.home.copy(o.position);
 }
+// Six independent photo slots; cloned materials keep uploads independent.
+const originalPhotoCount=photos.length;
+while(photos.length<6){const source=photos[photos.length%originalPhotoCount],p=source.clone(true);p.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});p.userData.image=p.children[1];p.userData.id='P'+(photos.length+1);p.position.y=4.5-(photos.length-originalPhotoCount)*3.8;p.userData.home=p.position.clone();tree.add(p);photos.push(p);}
 for(let i=0;i<photos.length;i++){const o=photos[i],t=(6.05-o.position.y)/12.1,r=.2+5.1*t,a=.5+i*2.1;o.position.x=Math.cos(a)*r;o.position.z=Math.sin(a)*r;o.rotation.y=Math.PI/2-a;o.userData.home.copy(o.position);o.userData.image.material.side=T.DoubleSide;}
 // Remove flat reference-position glows; distribute their depth around cone.
 for(const child of tree.children){if(child.isSprite&&child.position.y>-6){const t=T.MathUtils.clamp((6.05-child.position.y)/12.1,0,1),a=rnd()*Math.PI*2,r=t*5.4;child.position.x=Math.cos(a)*r;child.position.z=Math.sin(a)*r;}}
@@ -178,7 +181,7 @@ console.info('Book/stair clearance adjusted:',clearanceAdjusted);
 tree.position.x=-.65;
 const ray=new T.Raycaster(),mouse=new T.Vector2();let selected=null,down=false,px=0,angle=0,auto=false;
 function pick(x,y){mouse.set(x/innerWidth*2-1,1-y/innerHeight*2);ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(photos,true)[0];if(hit){let o=hit.object;while(!photos.includes(o))o=o.parent;selected=selected===o?null:o}}
-const input=document.querySelector('#photos');function upload(files){[...files].filter(f=>f.type.startsWith('image/')).slice(0,3).forEach((file,i)=>{let url=URL.createObjectURL(file);new T.TextureLoader().load(url,t=>{t.colorSpace=T.SRGBColorSpace;photos[i].userData.image.material.map=t;photos[i].userData.image.material.needsUpdate=true;URL.revokeObjectURL(url)})})}input.onchange=()=>upload(input.files);addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();upload(e.dataTransfer.files)});
+const input=document.querySelector('#photos');function upload(files){[...files].filter(f=>f.type.startsWith('image/')).slice(0,photos.length).forEach((file,i)=>{let url=URL.createObjectURL(file);new T.TextureLoader().load(url,t=>{t.colorSpace=T.SRGBColorSpace;photos[i].userData.image.material.map=t;photos[i].userData.image.material.needsUpdate=true;URL.revokeObjectURL(url)})})}input.onchange=()=>upload(input.files);addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();upload(e.dataTransfer.files)});
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='u')input.click()});
 function resize(){let aspect=innerWidth/innerHeight,h=Math.max(14.6,18.6/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 const interaction=installInteraction({tree,scene,camera,renderer,photos,pinkCloud,glowTex});
