@@ -2,6 +2,8 @@
 export function createCameraPreview(){
  const panel=document.createElement('section');panel.setAttribute('aria-label','实时摄像头预览');
  panel.style.cssText='position:fixed;right:16px;bottom:76px;width:min(200px,38vw);z-index:20;border:1px solid #d9e8ff55;border-radius:12px;overflow:hidden;background:#101923e8;box-shadow:0 8px 28px #0005;color:#edf4ff;font:12px/1.5 sans-serif;display:none;pointer-events:none';
+ function fitPreview(){const d=(window.devicePixelRatio||1)*(window.visualViewport?.scale||1);panel.style.width=Math.min(280,innerWidth*d*.24)+'px';panel.style.transformOrigin='bottom right';panel.style.transform='scale('+1/d+')';panel.style.right=18/d+'px';panel.style.bottom=70/d+'px';}
+ addEventListener('resize',fitPreview);window.visualViewport?.addEventListener('resize',fitPreview);fitPreview();
  const view=document.createElement('div');view.style.cssText='position:relative;aspect-ratio:4/3';
  const label=document.createElement('div');label.style.cssText='padding:6px 9px';
  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)';

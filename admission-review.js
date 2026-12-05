@@ -1,12 +1,13 @@
+import './restart-tree.js?v=release34';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {GammaCorrectionShader} from 'three/addons/shaders/GammaCorrectionShader.js';
 import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
-import {installArrival} from './admission-arrival.js?v=release33';
+import {installArrival} from './admission-arrival.js?v=release34';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {installCampus} from './admission-campus.js?v=release33';
-import {buildDetails} from './admission-details.js?v=release33';
+import {installCampus} from './admission-campus.js?v=release34';
+import {buildDetails} from './admission-details.js?v=release34';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -17,7 +18,7 @@ const scene=new T.Scene();scene.background=new T.Color('#241927');const camera=n
 scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;scene.add(new T.HemisphereLight('#e6edff','#644355',.7));for(const [x,y,z,c,i] of [[-4,5,6,'#fff0df',12],[4,0,3,'#bcd4ff',8],[0,-3,-2,'#f2a4c8',10]]){const l=new T.PointLight(c,i);l.position.set(x,y,z);scene.add(l)}
 const model=new T.Group();scene.add(model);const left=new T.Group(),right=new T.Group();model.add(left,right);const blue=new T.MeshPhysicalMaterial({color:'#263f78',roughness:.32,metalness:.16,clearcoat:.8,clearcoatRoughness:.22});const gold=new T.MeshStandardMaterial({color:'#c4a478',metalness:.75,roughness:.35});const silver=new T.MeshStandardMaterial({color:'#8c8581',metalness:.88,roughness:.35});const dark=new T.MeshStandardMaterial({color:'#514c50',metalness:.8,roughness:.62});
 function box(parent,w,h,d,x,y,z,mat,r=.016){const o=new T.Mesh(new RoundedBoxGeometry(w,h,d,3,r),mat);o.position.set(x,y,z);parent.add(o);return o}
-function texture(draw,w=1024,h=1414){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+function texture(draw,w=1024,h=1414){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}
 const grain=texture((c,w,h)=>{c.fillStyle='#888';c.fillRect(0,0,w,h);let n=7;for(let i=0;i<70000;i++){n=(n*1664525+1013904223)>>>0;const x=n%w;n=(n*1664525+1013904223)>>>0;const y=n%h;c.fillStyle=i%2?'#999':'#777';c.fillRect(x,y,1,1)}},512,512);blue.bumpMap=grain;blue.bumpScale=.002;
 for(const [p,s] of [[left,-1],[right,1]]){box(p,2,2.76,.024,s*1,0,0,blue);box(p,.025,2.72,.04,s*.025,0,.006,blue);for(const x of [s*.08,s*1.92])box(p,.006,2.58,.003,x,0,.015,gold,.001);for(const y of [-1.29,1.29])box(p,1.84,.006,.003,s,y,.015,gold,.001)}
 const paper=texture((c,w,h)=>{c.fillStyle='#f3ecdd';c.fillRect(0,0,w,h);c.strokeStyle='rgba(177,155,124,.12)';c.lineWidth=.8;for(let y=0;y<h;y+=8){c.beginPath();for(let x=0;x<w;x+=5){const yy=y+6*Math.sin(x/72+y/110);x?c.lineTo(x,yy):c.moveTo(x,yy)}c.stroke()}c.fillStyle='#9c7844';c.font='52px serif';c.fillText('同济大学',78,118);c.font='16px serif';c.fillText('TONGJI UNIVERSITY',80,152);c.fillStyle='#37363c';c.font='36px serif';c.fillText('硕士研究生录取通知书',78,222);const g=c.createLinearGradient(0,280,300,700);g.addColorStop(0,'#c2a16a');g.addColorStop(1,'#eee0bd');c.fillStyle=g;c.fillRect(80,288,155,438);

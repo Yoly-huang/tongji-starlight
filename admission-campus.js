@@ -1,8 +1,8 @@
 import {createCampusFinale} from './campus-finale.js?v=27';
-import {createCameraPreview} from './camera-preview.js?v=2';
+import {createCameraPreview} from './camera-preview.js?v=34';
 import {prepareAssembly} from './campus-assembly.js';
 import {createCampusGroup} from './campus-v35/create-campus.js';
-import {addMagic} from './admission-magic.js?v=release33';
+import {addMagic} from './admission-magic.js?v=release34';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -108,7 +108,7 @@ export function installCampus({scene,model,coverMedal,camera,controls,renderer,s
    }catch(e){preview.error(e);stream?.getTracks().forEach(t=>t.stop());detector?.close();detector=null;status.textContent='摄像头未启动，请允许权限后重试；也可用鼠标试用';console.error(e)}finally{busy=false}}
  window.addEventListener('pagehide',()=>{video?.srcObject?.getTracks().forEach(t=>t.stop());detector?.close()});
  const launch=document.createElement('button');launch.textContent='✋';launch.title='开启单手识别（C）';launch.setAttribute('aria-label','开启单手识别');launch.style.cssText='position:fixed;right:20px;bottom:20px;border:1px solid #ffffff30;border-radius:50%;background:#15132680;color:#eee;width:44px;height:44px;cursor:pointer';launch.onclick=startCamera;document.body.append(launch);
- window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key.toLowerCase()==='c')startCamera();if(e.key.toLowerCase()==='f')flatten();if(e.key.toLowerCase()==='g')activate();if(e.key.toLowerCase()==='r')reset();});
+ window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key.toLowerCase()==='c')startCamera();if(e.key.toLowerCase()==='f')flatten();if(e.key.toLowerCase()==='b')activate();if(e.key.toLowerCase()==='r')reset();});
  const review=document.createElement('input');review.type='range';review.min=0;review.max=5.0;review.step=.05;review.id='build-review-time';review.setAttribute('aria-label','校园搭建时间');review.oninput=()=>{if(!ready)return;inspectTime=+review.value;stage='RISE';campus.visible=true;coverMedal.visible=false;model.rotation.set(-Math.PI/2,0,0);setCoverAngle(175);controls.enabled=false;};document.querySelector('aside').append(review);
  message();
  return {startCamera,get stage(){return stage},get cinematic(){return ['FLATTEN','FLAT','ABSORB','RISE','APPROACH'].includes(stage)},update(now){

@@ -1,5 +1,5 @@
-import {createCameraPreview} from './camera-preview.js?v=2';
-import {createGiftJourney} from './gift-journey.js?v=release33';
+import {createCameraPreview} from './camera-preview.js?v=34';
+import {createGiftJourney} from './gift-journey.js?v=release34';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -182,7 +182,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  let dragging=false,lastX=0,lastY=0;
  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY});
  addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(dragging&&stage==='FREE'&&mode==='SCATTER'){turn+=(e.clientX-lastX)*.004;tilt=clamp(tilt+(e.clientY-lastY)*.002,-.7,.7);lastX=e.clientX;lastY=e.clientY}});
- addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c')cameraStart();if(k==='r')reset();if(stage!=='FREE')return;if(e.code==='Space'){e.preventDefault();setMode('TREE')}if(k==='z')setMode('SCATTER');if(k==='x')grab();if(k==='escape')setMode('SCATTER');if(k==='g')trigger(performance.now());if(mode!=='SCATTER')return;if(k==='arrowleft')turn-=.12;if(k==='arrowright')turn+=.12;if(k==='arrowup')tilt-=.08;if(k==='arrowdown')tilt+=.08;});
+ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c')cameraStart();if(k==='r')reset();if(stage!=='FREE')return;if(e.code==='Space'){e.preventDefault();setMode('TREE')}if(k==='z')setMode('SCATTER');if(k==='x')grab();if(k==='escape')setMode('SCATTER');if(k==='b')trigger(performance.now());if(mode!=='SCATTER')return;if(k==='arrowleft')turn-=.12;if(k==='arrowright')turn+=.12;if(k==='arrowup')tilt-=.08;if(k==='arrowdown')tilt+=.08;});
  const journey=createGiftJourney({gift,lid,scene,camera,glowTex,stopCamera:()=>{preview.hide();const v=document.querySelector('#camera');v.srcObject?.getTracks().forEach(t=>t.stop());detector?.close();detector=null;},onFinish:()=>{stage='COMPLETE';status.stage=stage;}});
  const giftOnly=new URLSearchParams(location.search).has('gift');let giftInitialized=false;
  const previewAt=new URLSearchParams(location.search).get("motionAt");let previewStarted=false;
