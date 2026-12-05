@@ -1,8 +1,8 @@
 import {createCampusFinale} from './campus-finale.js?v=27';
-import {createCameraPreview} from './camera-preview.js?v=34';
+import {createCameraPreview} from './camera-preview.js?v=37';
 import {prepareAssembly} from './campus-assembly.js';
 import {createCampusGroup} from './campus-v35/create-campus.js';
-import {addMagic} from './admission-magic.js?v=release36';
+import {addMagic} from './admission-magic.js?v=release37';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -86,13 +86,13 @@ export function installCampus({scene,model,coverMedal,camera,controls,renderer,s
  function flatten(){if(stage!=='READ'||isIntroActive?.())return;if(!isCoverOpen?.()){openCover?.();return;}stage='FLATTEN';start=performance.now();initialRotation.copy(model.quaternion);initialCamera.copy(camera.position);controls.enabled=false;controls.enableDamping=false;setCoverAngle(175);liftMedal(1);anchor=null;message()}
  const medalStart=new T.Vector3();
  function activate(){inspectTime=null;if(stage!=='FLAT'||!ready)return;stage='ABSORB';start=performance.now();medalStart.copy(coverMedal.position);ring.material.opacity=0;anchor=null;message()}
- function reset(){pendingDrop=false;finale.reset();inspectTime=null;buildClock.value=-1;stage='READ';model.rotation.set(0,0,0);camera.position.set(.6,.65,8.8);controls.target.set(0,0,0);controls.enabled=true;coverMedal.visible=true;coverMedal.traverse(o=>{if(o.material&&o!==ring){o.material.transparent=false;o.material.opacity=1}});campus.visible=false;ripple.material.opacity=0;ring.material.opacity=0;setCoverAngle(155);liftMedal(1);anchor=null;aimAt=0;message()}
+ function reset(){dropReady=false;dropRest=null;finale.reset();inspectTime=null;buildClock.value=-1;stage='READ';model.rotation.set(0,0,0);camera.position.set(.6,.65,8.8);controls.target.set(0,0,0);controls.enabled=true;coverMedal.visible=true;coverMedal.traverse(o=>{if(o.material&&o!==ring){o.material.transparent=false;o.material.opacity=1}});campus.visible=false;ripple.material.opacity=0;ring.material.opacity=0;setCoverAngle(155);liftMedal(1);anchor=null;aimAt=0;message()}
  const buttons=[['开启单手识别',()=>startCamera()],['① 放平（鼠标试用）',flatten],['② 下拨（鼠标试用）',activate],['返回通知书',reset]];
  buttons.forEach(([name,fn])=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;document.querySelector('aside').append(b)});
- let pendingDrop=false;
+ let dropReady=false,dropRest=null;
  function readHand(lm,now){
    cursor.style.display='none';ring.material.opacity=0;
-   if(!lm||isIntroActive?.()||!['READ','FLATTEN','FLAT'].includes(stage)){anchor=null;aimAt=0;return;}
+   if(!lm||isIntroActive?.()||!['READ','FLAT'].includes(stage)){anchor=null;aimAt=0;return;}
    const d=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y),palm=Math.max(.04,d(0,9));
    // Opening is also location-independent; subsequent steps use the same relaxed swipe.
    if(stage==='READ'&&!isCoverOpen?.()){
@@ -100,10 +100,11 @@ export function installCampus({scene,model,coverMedal,camera,controls,renderer,s
    }
    // Average several fingertips: accepts a multi-finger flick or a whole-hand downward sweep.
    const y=[8,12,16,20].reduce((sum,i)=>sum+lm[i].y,0)/4;
+   if(stage==='FLAT'&&!dropReady){anchor=null;if(!dropRest||Math.abs(y-dropRest.y)>.018)dropRest={y,t:now};else if(now-dropRest.t>=180){dropReady=true;anchor={y,t:now};}return;}
    if(!anchor||now-anchor.t>1000||y<anchor.y){anchor={y,t:now};return;}
    if(y-anchor.y>Math.max(.014,palm*.10)){
      anchor=null;
-     if(stage==='READ')flatten();else if(stage==='FLATTEN')pendingDrop=true;else activate();
+     if(stage==='READ')flatten();else activate();
    }
  }
  async function startCamera(){if(busy||detector)return;busy=true;preview.loading();status.textContent='正在启动摄像头与手势识别…';let stream;
@@ -119,9 +120,8 @@ export function installCampus({scene,model,coverMedal,camera,controls,renderer,s
  message();
  return {startCamera,get stage(){return stage},get cinematic(){return ['FLATTEN','FLAT','ABSORB','RISE','APPROACH'].includes(stage)},update(now){
    if(detector&&video?.readyState>=2&&video.currentTime!==lastVideo&&now-lastDetect>50){lastVideo=video.currentTime;lastDetect=now;const lm=detector.detectForVideo(video,now).landmarks?.[0];preview.update(lm);readHand(lm,now)}
-   if(stage==='FLAT'&&pendingDrop&&ready){pendingDrop=false;activate();}
    const t=inspectTime??(now-start)/1000;magic.update(now,stage,t);building.userData.refresh?.();
-   if(stage==='FLATTEN'){const q=smooth(t/1.25);model.quaternion.slerpQuaternions(initialRotation,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,0)),q);camera.position.lerpVectors(initialCamera,new T.Vector3(.15,3.25,4.05),q);camera.lookAt(0,0,0);coverMedal.position.set(0,1.89*(1-q),.488+.45*q);if(q===1){stage='FLAT';message();if(pendingDrop&&ready){pendingDrop=false;activate();}} }
+   if(stage==='FLATTEN'){const q=smooth(t/1.25);model.quaternion.slerpQuaternions(initialRotation,new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,0)),q);camera.position.lerpVectors(initialCamera,new T.Vector3(.15,3.25,4.05),q);camera.lookAt(0,0,0);coverMedal.position.set(0,1.89*(1-q),.488+.45*q);if(q===1){stage='FLAT';anchor=null;dropReady=false;dropRest=null;message();} }
    if(['FLAT','ABSORB','RISE'].includes(stage)){camera.position.set(.15,3.25,4.05);camera.lookAt(0,0,0);}
    if(stage==='ABSORB'){const q=smooth(t/.62),fall=Math.min(t/.25,1);coverMedal.position.lerpVectors(medalStart,new T.Vector3(0,0,.08),fall*fall);coverMedal.traverse(o=>{if(o.material&&o!==ring){o.material.transparent=true;o.material.opacity=1-smooth((t-.25)/.12)}});ripple.scale.setScalar(.03+Math.max(0,t-.25)*4.5);ripple.material.opacity=t<.25?0:Math.sin(Math.min(1,(t-.25)/.37)*Math.PI)*.8;if(q===1){coverMedal.visible=false;stage='RISE';start=now;campus.visible=true;model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(building);building.userData.low=.07;building.userData.high=.63;cut.value=building.userData.low;message()}}
    if(stage==='APPROACH'){const q=smooth(t/3.4);camera.position.lerpVectors(closeFrom,new T.Vector3(.42,.96,2.05),q);camera.lookAt(new T.Vector3().lerp(closeTarget,q));finale.update(now,t,false);shine(t,true);if(t>=5.2){stage='CAMPUS';controls.target.copy(closeTarget);controls.enableDamping=false;controls.update();controls.enabled=true;message();}}if(stage==='CAMPUS'){shine(t,true);finale.update(now,t,true);}spiral.visible=stage==='RISE';if(spiral.visible)updateSpiral(t);

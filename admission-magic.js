@@ -1,4 +1,4 @@
-import {addDreamSky} from './dream-sky.js?v=release36';
+import {addDreamSky} from './dream-sky.js?v=release37';
 import * as T from 'three';
 export function addMagic({scene,model,coverMedal}){
  const tex=document.createElement('canvas');tex.width=tex.height=128;const c=tex.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,250,240,1)');g.addColorStop(.08,'rgba(255,217,233,.9)');g.addColorStop(.28,'rgba(232,139,196,.25)');g.addColorStop(1,'rgba(187,140,227,0)');c.fillStyle=g;c.fillRect(0,0,128,128);const map=new T.CanvasTexture(tex);

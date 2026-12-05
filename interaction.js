@@ -1,5 +1,5 @@
-import {createCameraPreview} from './camera-preview.js?v=34';
-import {createGiftJourney} from './gift-journey.js?v=release36';
+import {createCameraPreview} from './camera-preview.js?v=37';
+import {createGiftJourney} from './gift-journey.js?v=release37';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
