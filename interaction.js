@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release37';
+import {createGiftJourney} from './gift-journey.js?v=release38';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -83,11 +83,11 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
    const x=lm[9].x,y=lm[9].y;
    const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.08);
    // Respond across the central palm area as well as at the screen edges.
-   spinTarget=-dead((x-.5)*2)*4.7;
+   spinTarget=-dead((x-.5)*2)*5.1;
    tilt=clamp(tilt-dead((y-.5)*2)*dt*1.8,-1.05,1.05);
    if(handAnchor&&dt>0&&dt<.1){
     const swipe=clamp(x-handAnchor.x,-.18,.18);
-    if(Math.abs(swipe)>.004)spinVelocity=clamp(-swipe/Math.max(dt,.016)*1.9,-3.25,3.25);
+    if(Math.abs(swipe)>.004)spinVelocity=clamp(-swipe/Math.max(dt,.016)*2.05,-3.5,3.5);
     tilt=clamp(tilt-clamp(y-handAnchor.y,-.18,.18)*3.8,-1.05,1.05);
    }
    handAnchor={x,y};
@@ -98,7 +98,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   const tracked=lastHand>0&&now-lastHand<250;
   const target=tracked?spinTarget:0;
   // Hold an off-centre palm to keep turning; a swipe leaves a short inertial glide.
-  const damping=tracked&&Math.abs(target)>.12?7:1.15;
+  const damping=tracked&&Math.abs(target)>.12?7.8:1.15;
   spinVelocity+=(target-spinVelocity)*(1-Math.exp(-dt*damping));
   turn+=spinVelocity*dt;
  }
