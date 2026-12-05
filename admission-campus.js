@@ -1,8 +1,8 @@
-import {createCampusFinale} from './campus-finale.js?v=12';
+import {createCampusFinale} from './campus-finale.js?v=27';
 import {createCameraPreview} from './camera-preview.js?v=2';
 import {prepareAssembly} from './campus-assembly.js';
 import {createCampusGroup} from './campus-v35/create-campus.js';
-import {addMagic} from './admission-magic.js?v=release26';
+import {addMagic} from './admission-magic.js?v=release27final';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 

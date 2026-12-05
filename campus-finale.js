@@ -1,7 +1,7 @@
 import * as T from 'three';
 export function createCampusFinale({campus,camera,controls,renderer,onReturn,isActive}){
  const c=document.createElement('canvas');c.width=1400;c.height=180;const ctx=c.getContext('2d');ctx.font='600 108px Georgia';ctx.textAlign='center';ctx.fillText('WELCOME ABOARD',700,127);const px=ctx.getImageData(0,0,1400,180).data,points=[];
- for(let x=0;x<1400;x+=3)for(let y=0;y<180;y+=3)if(px[(y*1400+x)*4+3]>100 && (px[(y*1400+Math.max(0,x-2))*4+3]<100 || px[(Math.max(0,y-2)*1400+x)*4+3]<100 || (x+y)%9===0))points.push((x/1400-.5)*1.6,.83-(y/180-.5)*.20,-.12+Math.sin(x*13+y*7)*.012);
+ for(let x=0;x<1400;x+=3)for(let y=0;y<180;y+=3)if(px[(y*1400+x)*4+3]>100 && (px[(y*1400+Math.max(0,x-2))*4+3]<100 || px[(Math.max(0,y-2)*1400+x)*4+3]<100 || (x+y)%9===0))points.push((x/1400-.5)*1.6,.68-(y/180-.5)*.20,-.12+Math.sin(x*13+y*7)*.012);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setDrawRange(0,0);
  const dot=document.createElement('canvas');dot.width=dot.height=32;const dc=dot.getContext('2d'),g=dc.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'#fff');g.addColorStop(.25,'#fff');g.addColorStop(1,'#fff0');dc.fillStyle=g;dc.fillRect(0,0,32,32);
  const map=new T.CanvasTexture(dot);const mat=new T.PointsMaterial({map,color:new T.Color(2.8,2.15,1.35),size:.008,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});const title=new T.Points(geo,mat);title.position.x=0;campus.add(title);

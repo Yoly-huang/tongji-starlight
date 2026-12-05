@@ -1,4 +1,4 @@
-import {installInteraction} from './interaction.js?v=release26';
+import {installInteraction} from './interaction.js?v=release27final';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -6,6 +6,7 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const renderer=new T.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.88;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-7.66,7.66,6.94,-6.94,.1,100);camera.position.z=25;
 const tree=new T.Group();scene.add(tree);scene.add(new T.HemisphereLight(0xffe2d1,0x56314f,.3));const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(renderer),.04).texture;
@@ -16,6 +17,8 @@ function glow(x,y,z,size,strength=1){let m=new T.SpriteMaterial({map:glowTex,col
 const bgc=document.createElement('canvas');bgc.width=bgc.height=512;ctx=bgc.getContext('2d');g=ctx.createRadialGradient(235,260,5,256,256,360);g.addColorStop(0,'#603247');g.addColorStop(.65,'#351d31');g.addColorStop(1,'#140e1a');ctx.fillStyle=g;ctx.fillRect(0,0,512,512);scene.background=new T.CanvasTexture(bgc);scene.background.colorSpace=T.SRGBColorSpace;const key=new T.DirectionalLight(0xffdfc4,1.3);key.position.set(-6,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.1,far:40});key.shadow.bias=-.00008;key.shadow.normalBias=.004;scene.add(key);const rim=new T.DirectionalLight(0xffa9c4,.65);rim.position.set(4,2,-3);scene.add(rim);
 let seed=131;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 const loader=new GLTFLoader();const [landmarks,...models]=await Promise.all([fetch('layout.json').then(r=>r.json()),...['A01','A02','A03','A04','A05','A06','O11','O14','BOOK60','BOOK120','BOOK150'].map(a=>loader.loadAsync('assets/'+a+'.glb?v=5').then(g=>g.scene))]);
+// Each source book is rigid. Merge its same-material pieces once before cloning.
+for(const model of models){model.updateMatrixWorld(true);const buckets=new Map();model.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;const g=o.geometry.clone().applyMatrix4(o.matrixWorld);const flat=g.index?g.toNonIndexed():g;const key=o.material.uuid+Object.keys(flat.attributes).sort().join();let bucket=buckets.get(key);if(!bucket)buckets.set(key,bucket={material:o.material,geometries:[]});bucket.geometries.push(flat)});const meshes=[];for(const {material,geometries} of buckets.values()){const merged=mergeGeometries(geometries,false);if(!merged)throw new Error('Book geometry merge failed');meshes.push(new T.Mesh(merged,material));for(const g of geometries)g.dispose()}model.clear();model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.setScalar(1);model.add(...meshes);}
 
 // Fine paper fibers and leather grain. Textures describe surface relief, not silhouette.
 function grainTexture(){const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.fillStyle='#888';q.fillRect(0,0,256,256);for(let i=0;i<22000;i++){let v=100+Math.floor(rnd()*55);q.fillStyle=`rgb(${v},${v},${v})`;q.fillRect(rnd()*256,rnd()*256,1,1)}let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t}const grain=grainTexture();
@@ -179,7 +182,7 @@ const input=document.querySelector('#photos');function upload(files){[...files].
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='u')input.click()});
 function resize(){let aspect=innerWidth/innerHeight,h=Math.max(14.6,18.6/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 const interaction=installInteraction({tree,scene,camera,renderer,photos,pinkCloud,glowTex});
-function animate(t){if(interaction.transitionFinished)return;requestAnimationFrame(animate);pinkMaterial.uniforms.uTime.value=t*.001;for(const a of shimmer)a.sp.material.opacity=a.base*(.8+.2*Math.sin(t*.0012+a.phase));interaction.update(t);if(!interaction.completed)composer.render()}
+const perfTest=new URLSearchParams(location.search).has('perf');const perfRows=[];let previousTick=0;function animate(t){const cpuStart=performance.now();if(interaction.transitionFinished)return;requestAnimationFrame(animate);pinkMaterial.uniforms.uTime.value=t*.001;for(const a of shimmer)a.sp.material.opacity=a.base*(.8+.2*Math.sin(t*.0012+a.phase));interaction.update(t);if(!interaction.completed)composer.render();if(perfTest){perfRows.push({stage:window.gestureStatus.stage,dt:previousTick?t-previousTick:0,cpu:performance.now()-cpuStart});previousTick=t;if(perfRows.length%180===0){const rows=perfRows.slice(-180),cpu=rows.map(r=>r.cpu).sort((a,b)=>a-b),dt=rows.map(r=>r.dt).sort((a,b)=>a-b);console.log('PERF',JSON.stringify({stage:window.gestureStatus.stage,cpu50:cpu[90],cpu95:cpu[171],dt95:dt[171],max:dt[179]}));perfRows.length=0;}}}
 requestAnimationFrame(animate);window.treeReady=true;window.treeStats={heroObjects:objects.length,photos:photos.length};
 if(new URLSearchParams(location.search).has('inspect')){const target=objects.find(o=>o.userData.id==='O11');for(const ch of tree.children)ch.visible=ch===target;camera.position.x=target.position.x;camera.position.y=target.position.y;const h=1.6,a=innerWidth/innerHeight;camera.left=-h*a;camera.right=h*a;camera.top=h;camera.bottom=-h;camera.updateProjectionMatrix();}
 
