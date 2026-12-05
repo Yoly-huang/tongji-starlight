@@ -1,5 +1,5 @@
-import './restart-tree.js?v=release35';
-import {installInteraction} from './interaction.js?v=release35';
+import './restart-tree.js?v=release36';
+import {installInteraction} from './interaction.js?v=release36';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -79,6 +79,19 @@ for(const o of objects){const kind=o.userData.id[0];if(kind==='S')continue;if(ki
 const originalPhotoCount=photos.length;
 while(photos.length<6){const source=photos[photos.length%originalPhotoCount],p=source.clone(true);p.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});p.userData.image=p.children[1];p.userData.id='P'+(photos.length+1);p.position.y=4.5-(photos.length-originalPhotoCount)*3.8;p.userData.home=p.position.clone();tree.add(p);photos.push(p);}
 for(let i=0;i<photos.length;i++){const o=photos[i],t=(6.05-o.position.y)/12.1,r=.2+5.1*t,a=.5+i*2.1;o.position.x=Math.cos(a)*r;o.position.z=Math.sin(a)*r;o.rotation.y=Math.PI/2-a;o.userData.home.copy(o.position);o.userData.image.material.side=T.DoubleSide;}
+// Ordered personal memories, fitted with UV cropping (original files remain unchanged).
+const memories=await Promise.all([1,2,3,4].map(n=>new T.TextureLoader().loadAsync('assets/memory-'+String(n).padStart(2,'0')+'.jpg')));
+for(let i=0;i<photos.length;i++){
+ const p=photos[i],image=p.userData.image,number=i%4+1,tx=memories[i%4].clone();
+ const aspect=image.geometry.parameters.width/image.geometry.parameters.height,sourceAspect=tx.image.width/tx.image.height;
+ tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ if(sourceAspect<aspect){tx.repeat.y=sourceAspect/aspect;tx.offset.y=(1-tx.repeat.y)*[.43,.28,.58,.48][i%4];}else{tx.repeat.x=aspect/sourceAspect;tx.offset.x=(1-tx.repeat.x)*.5;}
+ tx.needsUpdate=true;image.material.map=tx;image.material.needsUpdate=true;p.userData.memoryNumber=number;
+ const c=document.createElement('canvas');c.width=256;c.height=64;const q=c.getContext('2d');q.font='28px serif';q.textAlign='center';q.fillStyle='#756b60';q.fillText(String(number).padStart(2,'0'),128,43);
+ const labelMap=new T.CanvasTexture(c);labelMap.colorSpace=T.SRGBColorSpace;
+ const h=p.children[0].geometry.parameters.height,w=p.children[0].geometry.parameters.width;
+ const label=new T.Mesh(new T.PlaneGeometry(w*.6,h*.14),new T.MeshBasicMaterial({map:labelMap,transparent:true,depthWrite:false}));label.position.set(0,-h*.39,.014);label.userData.photoOverlay=true;p.add(label);
+}
 // Remove flat reference-position glows; distribute their depth around cone.
 for(const child of tree.children){if(child.isSprite&&child.position.y>-6){const t=T.MathUtils.clamp((6.05-child.position.y)/12.1,0,1),a=rnd()*Math.PI*2,r=t*5.4;child.position.x=Math.cos(a)*r;child.position.z=Math.sin(a)*r;}}
 // Intermediate volumes fill the cone between the spiral turns.

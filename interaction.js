@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=34';
-import {createGiftJourney} from './gift-journey.js?v=release35';
+import {createGiftJourney} from './gift-journey.js?v=release36';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -39,7 +39,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  function photoForeground(photo,enabled){
   if(!photo)return;
   photo.renderOrder=enabled?1000:0;
-  photo.traverse(o=>{if(!o.isMesh)return;o.renderOrder=enabled?(o===photo.userData.image?1002:1001):0;o.material.depthTest=!enabled;o.material.depthWrite=!enabled;o.material.transparent=enabled;o.material.needsUpdate=true;});
+  photo.traverse(o=>{if(!o.isMesh)return;o.renderOrder=enabled?(o===photo.userData.image||o.userData.photoOverlay?1002:1001):0;o.material.depthTest=!enabled;o.material.depthWrite=!enabled&&!o.userData.photoOverlay;o.material.transparent=enabled||!!o.userData.photoOverlay;o.material.needsUpdate=true;});
  }
  function setMode(next){
   photoForeground(focus,false);
@@ -51,10 +51,11 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   mode=next;focus=null;status.mode=next;
   if(next!=='SCATTER'){spinVelocity=0;spinTarget=0;handAnchor=null;}
  }
+ let memoryCursor=0;
  function grab(){
-  let best=null,dist=.65;tree.updateMatrixWorld(true);
-  for(const p of photos){const v=p.getWorldPosition(new T.Vector3()).project(camera),d=Math.hypot(v.x,v.y);if(v.z<1&&d<dist){dist=d;best=p}}
-  if(best){photoForeground(focus,false);focus=best;photoForeground(focus,true);mode='FOCUS';status.mode=mode;focusType=Math.floor(rand()*4)}else setMode('SCATTER');
+  const ordered=photos.slice(0,4),best=ordered[memoryCursor%ordered.length];
+  if(!best)return;memoryCursor++;
+  photoForeground(focus,false);focus=best;photoForeground(focus,true);mode='FOCUS';status.mode=mode;status.photo=best.userData.memoryNumber;focusType=Math.floor(rand()*4);
  }
  function reset(){stage='FREE';cutoff.value=-100;start=0;hold=0;turn=0;tilt=0;setMode('TREE');tree.rotation.set(0,0,0);for(const n of nodes){n.dissolve.value=0;n.o.visible=n.visible;n.o.scale.copy(n.scale);n.o.position.copy(n.home)}gift.visible=false;flow.visible=false;status.stage=stage;}
  function trigger(now){if(stage!=='FREE')return;gatherDuration=(mode==='SCATTER'||mode==='FOCUS'||scatterMix>.15)?.85:0;status.gatherDuration=gatherDuration;photoForeground(focus,false);stage='GATHER';emittedAngles.fill(NaN);start=now;focus=null;mode='TREE';hold=0;status.stage=stage;}

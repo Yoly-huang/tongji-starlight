@@ -2,7 +2,7 @@ import {createCampusFinale} from './campus-finale.js?v=27';
 import {createCameraPreview} from './camera-preview.js?v=34';
 import {prepareAssembly} from './campus-assembly.js';
 import {createCampusGroup} from './campus-v35/create-campus.js';
-import {addMagic} from './admission-magic.js?v=release35';
+import {addMagic} from './admission-magic.js?v=release36';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
@@ -41,7 +41,7 @@ export function installCampus({scene,model,coverMedal,camera,controls,renderer,s
 
 
 
- createCampusGroup({renderer,camera}).then(source=>{
+ createCampusGroup({renderer,camera}).then(async source=>{
    prepareAssembly(source,buildClock);finale.bind(source);
    // Keep the complete source scene; trim its distant context to the paper footprint.
    source.position.set(0,.008,-10);
@@ -69,13 +69,19 @@ export function installCampus({scene,model,coverMedal,camera,controls,renderer,s
      };m.customProgramCacheKey=()=> 'campus-assembly-v36';return m;
    });o.material=Array.isArray(o.material)?mats:mats[0];});
    building.userData.refresh=()=>{source.updateWorldMatrix(true,false);inverse.value.copy(source.matrixWorld).invert()};
-   source.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;});ready=true;status.dataset.campus='ready';
+   source.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;});
+   // Prepare the building before the contact beat, including its first GPU upload.
+   await renderer.compileAsync(campus,camera,scene);
+   const warmTarget=new T.WebGLRenderTarget(32,32),previousTarget=renderer.getRenderTarget(),wasModelVisible=model.visible,wasCampusVisible=campus.visible;
+   try{model.visible=true;campus.visible=true;renderer.setRenderTarget(warmTarget);renderer.render(scene,camera);}
+   finally{renderer.setRenderTarget(previousTarget);model.visible=wasModelVisible;campus.visible=wasCampusVisible;warmTarget.dispose();}
+   ready=true;status.dataset.campus='ready';
  }).catch(e=>{status.textContent='校园场景加载失败，请刷新重试';status.dataset.campus='error';console.error(e)});
  const spiral=new T.Group();campus.add(spiral);spiral.visible=false;
  const trails=[];for(let j=0;j<2;j++){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(new Float32Array(160*3),3));const line=new T.Line(geo,new T.LineBasicMaterial({color:j===0?new T.Color(1.8,1.25,.5):j===1?new T.Color(1.1,.65,.25):new T.Color(1,2,3),transparent:true,opacity:.8,blending:T.AdditiveBlending,depthWrite:false}));spiral.add(line);trails.push(line)}
  const comet=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(glitterCanvas),color:new T.Color(3,2.3,1.6),transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));comet.scale.setScalar(.045);spiral.add(comet);
  function updateSpiral(t){const progress=Math.min(t/4.65,1),head=progress*Math.PI*2*2.4;trails.forEach((line,j)=>{const a=line.geometry.attributes.position;for(let i=0;i<160;i++){const u=i/159,theta=head-(1-u)*1.35-j*.04,y=.018+progress*.52-(1-u)*.06;a.setXYZ(i,Math.cos(theta)*(.77+j*.006),Math.max(.025,y),-.25+Math.sin(theta)*(.30+j*.006));}a.needsUpdate=true;line.material.opacity=Math.min(1,t*3)*Math.max(0,Math.min(1,(5.0-t)/.35))*(.9-j*.2)});comet.position.set(Math.cos(head)*.77,.018+progress*.52,-.25+Math.sin(head)*.30);}
- const ripple=new T.Mesh(new T.RingGeometry(.96,1,96),new T.MeshBasicMaterial({color:'#ffcee4',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));ripple.position.z=.083;model.add(ripple);
+ const ripple=new T.Mesh(new T.RingGeometry(.96,1,96),new T.MeshBasicMaterial({color:'#ffcee4',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));ripple.position.z=.083;ripple.visible=false;model.add(ripple);
  function message(){status.textContent=({READ:'手指一起向下拨：将通知书放平',FLATTEN:'正在放平…',FLAT:'再向下拨一次：校徽落入纸面',ABSORB:'校徽融入纸面…',RISE:'校园逐渐显现…',APPROACH:'欢迎登上新的旅程',CAMPUS:'校园展示 · 可拖动旋转'}[stage]);}
  function flatten(){if(stage!=='READ'||isIntroActive?.())return;if(!isCoverOpen?.()){openCover?.();return;}stage='FLATTEN';start=performance.now();initialRotation.copy(model.quaternion);initialCamera.copy(camera.position);controls.enabled=false;controls.enableDamping=false;setCoverAngle(175);liftMedal(1);anchor=null;message()}
  const medalStart=new T.Vector3();
