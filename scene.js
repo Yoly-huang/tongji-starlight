@@ -1,4 +1,4 @@
-import {installInteraction} from './interaction.js?v=release31';
+import {installInteraction} from './interaction.js?v=release32';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -183,10 +183,10 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='u')input.click()});
 function resize(){let aspect=innerWidth/innerHeight,h=Math.max(14.6,18.6/aspect);camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);resize();
 const interaction=installInteraction({tree,scene,camera,renderer,photos,pinkCloud,glowTex});
 // Sparse background snow: one draw call, GPU drift, behind the tree and photos.
-const snowGeo=new T.BufferGeometry(),snowPositions=new Float32Array(420*3);
-for(let i=0;i<420;i++){snowPositions[i*3]=(Math.random()-.5)*38;snowPositions[i*3+1]=(Math.random()-.5)*26;snowPositions[i*3+2]=-10-Math.random()*10;}
+const snowGeo=new T.BufferGeometry(),snowPositions=new Float32Array(1000*3);
+for(let i=0;i<1000;i++){snowPositions[i*3]=(Math.random()-.5)*38;snowPositions[i*3+1]=(Math.random()-.5)*26;snowPositions[i*3+2]=-10-Math.random()*10;}
 snowGeo.setAttribute('position',new T.BufferAttribute(snowPositions,3));
-const snowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0},fade:{value:1}},vertexShader:`uniform float time;varying float a;void main(){vec3 p=position;float seed=fract(sin(position.x*127.1+position.z*311.7)*43758.5453);p.y=mod(p.y+13.-time*(.22+seed*.38),26.)-13.;p.x+=sin(time*.3+position.y)*.28;a=.2+seed*.35;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=1.2+seed*2.;}`,fragmentShader:`uniform float fade;varying float a;void main(){float r=length(gl_PointCoord-.5);float opacity=(1.-smoothstep(.1,.5,r))*a*fade;if(opacity<.01)discard;gl_FragColor=vec4(.92,.95,1.,opacity);}`});
+const snowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0},fade:{value:1}},vertexShader:`uniform float time;varying float a;void main(){vec3 p=position;float seed=fract(sin(position.x*127.1+position.z*311.7)*43758.5453);p.y=mod(p.y+13.-time*(.32+seed*.48),26.)-13.;p.x+=sin(time*.3+position.y)*.28;a=.38+seed*.4;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=1.3+2.8*pow(seed,2.5);}`,fragmentShader:`uniform float fade;varying float a;void main(){float r=length(gl_PointCoord-.5);float opacity=(1.-smoothstep(.1,.5,r))*a*fade;if(opacity<.01)discard;gl_FragColor=vec4(.92,.95,1.,opacity);}`});
 const snow=new T.Points(snowGeo,snowMat);snow.frustumCulled=false;scene.add(snow);
 // Wait through warmup, then lower pixel workload only after sustained slow frames.
 let qualityStart=0,qualityFrames=0,qualitySlow=0,qualityLast=0;
