@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=2';
-import {createGiftJourney} from './gift-journey.js?v=release30';
+import {createGiftJourney} from './gift-journey.js?v=release31';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -63,11 +63,11 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   const normal=a.cross(b).normalize();
   // MediaPipe z increases away from the camera. A closed dorsal fist hides tips behind knuckles.
   const depth=[8,12,16,20].reduce((sum,tip,i)=>sum+lm[tip].z-lm[[5,9,13,17][i]].z,0)/(4*palm);
-  const backFist=folded&&depth>.075&&Math.abs(normal.z)>.52&&(result.handedness?.[0]?.[0]?.score??1)>.75;
+  const backFist=folded&&depth>.025&&Math.abs(normal.z)>.25&&(result.handedness?.[0]?.[0]?.score??1)>.5;
   status.depth=Number(depth.toFixed(3));status.facing=Number(normal.z.toFixed(3));status.folded=folded;
   if(mode==='FOCUS'&&!backFist){hold=0;handAnchor=null;if(pinch>.55)setMode('SCATTER');status.gesture='photo';return}
-  if(backFist){hold+=dt;status.gesture='back-fist';if(hold>=.85)trigger(now)}
-  else{hold=0;status.gesture=folded?'palm-fist':pinch<.28?'pinch':open>1.7?'open':'neutral';
+  if(backFist){hold+=dt;status.gesture='back-fist';if(hold>=.45)trigger(now)}
+  else{hold=Math.max(0,hold-dt*2);status.gesture=folded?'palm-fist':pinch<.28?'pinch':open>1.7?'open':'neutral';
    if(pinch<.28&&!folded)grab();else if(open>1.7)setMode('SCATTER');else if(folded&&open<1.3)setMode('TREE');
   }
   status.hold=hold;
@@ -75,11 +75,11 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
    const x=lm[9].x,y=lm[9].y;
    const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.08);
    // Respond across the central palm area as well as at the screen edges.
-   spinTarget=-dead((x-.5)*2)*5.5;
+   spinTarget=-dead((x-.5)*2)*4.7;
    tilt=clamp(tilt-dead((y-.5)*2)*dt*1.8,-1.05,1.05);
    if(handAnchor&&dt>0&&dt<.1){
     const swipe=clamp(x-handAnchor.x,-.18,.18);
-    if(Math.abs(swipe)>.004)spinVelocity=clamp(-swipe/Math.max(dt,.016)*2.2,-3.8,3.8);
+    if(Math.abs(swipe)>.004)spinVelocity=clamp(-swipe/Math.max(dt,.016)*1.9,-3.25,3.25);
     tilt=clamp(tilt-clamp(y-handAnchor.y,-.18,.18)*3.8,-1.05,1.05);
    }
    handAnchor={x,y};
@@ -136,7 +136,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  const coords=new Float32Array(samples.length*3),alphas=new Float32Array(samples.length);
  const flowGeo=new T.BufferGeometry();flowGeo.setAttribute('position',new T.BufferAttribute(coords,3));flowGeo.setAttribute('aAlpha',new T.BufferAttribute(alphas,1));
  const seeds=new Float32Array(samples.length);for(let i=0;i<seeds.length;i++)seeds[i]=(i*.754877666)%1;flowGeo.setAttribute('aSeed',new T.BufferAttribute(seeds,1));
- const flowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{},vertexShader:'attribute float aAlpha;attribute float aSeed;varying float alpha;varying float seed;void main(){alpha=aAlpha;seed=aSeed;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=2.0+5.0*pow(aSeed,3.0)+5.0*step(.975,aSeed);}',fragmentShader:'varying float alpha;varying float seed;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c=mix(vec3(1.45,1.3,2.5),vec3(2.5,1.65,1.9),seed);c*=1.0+2.5*step(.94,seed);gl_FragColor=vec4(c,alpha*.13*exp(-r*r*3.8)*(1.-smoothstep(.55,1.,r)));}'});
+ const flowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{},vertexShader:'attribute float aAlpha;attribute float aSeed;varying float alpha;varying float seed;void main(){alpha=aAlpha;seed=aSeed;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=1.5+2.2*pow(aSeed,3.0)+3.5*step(.994,aSeed);}',fragmentShader:'varying float alpha;varying float seed;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c=mix(vec3(1.45,1.3,2.5),vec3(2.5,1.65,1.9),seed);c*=1.0+1.8*step(.994,seed);gl_FragColor=vec4(c,alpha*.21*exp(-r*r*3.8)*(1.-smoothstep(.55,1.,r)));}'});
  const flow=new T.Points(flowGeo,flowMat);flow.visible=false;flow.frustumCulled=false;scene.add(flow);
  const route=new T.CatmullRomCurve3([new T.Vector3(-.65,6.6,0),new T.Vector3(.35,7.1,.2),new T.Vector3(3.7,4.8,.3),new T.Vector3(3.4,1.6,.6),new T.Vector3(1.2,-1,1),new T.Vector3(1,-3.35,1)]);
  const routeCache=route.getSpacedPoints(1024);function sampleRoute(q,out){const f=q*1024,i=Math.min(1023,Math.floor(f));return out.copy(routeCache[i]).lerp(routeCache[i+1],f-i)}
@@ -161,7 +161,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
     v.set(sx*remain**3+3*c1.x*remain**2*q+3*c2.x*remain*q*q+target.x*q**3,p.y*remain**3+3*c1.y*remain**2*q+3*c2.y*remain*q*q+target.y*q**3,sz*remain**3+3*c1.z*remain**2*q+3*c2.z*remain*q*q+target.z*q**3);
    }else{
     const progress=clamp((age-.85)/4.1,0,1),q=join+(1-join)*progress;sampleRoute(q,v);
-    const fan=(1-smooth(progress/.9))*.34;v.x+=Math.sin(lane*1.256+progress*5)*fan;v.z+=Math.cos(lane*1.256+progress*5)*fan;const w=(.13+.63*Math.pow(seeds[i],2))*(.8+.2*Math.sin(q*18-time*2))*Math.pow(1-progress,.55);
+    const fan=(1-smooth(progress/.9))*.42;v.x+=Math.sin(lane*1.256+progress*5)*fan;v.z+=Math.cos(lane*1.256+progress*5)*fan;const w=(.035+.22*Math.pow(seeds[i],3))*(.8+.2*Math.sin(q*18-time*2))*Math.pow(1-progress,.55);
     v.x+=Math.sin(q*13+time*2+i)*w;v.z+=Math.cos(q*11-time*1.7+i)*w;
     alphas[i]*=(.55+.45*Math.sin(q*24-time*3+i*.3)**2)*(1-smooth((progress-.91)/.09));
    }
@@ -200,5 +200,5 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   if(!['FREE','SEALED','COMPLETE'].includes(stage))story(previewAt===null?now:start+Number(previewAt)*1000,previewAt===null?dt:0);
  }
  const cameraButton=document.createElement('button');cameraButton.textContent='✋';cameraButton.title='开启单手识别（C）';cameraButton.setAttribute('aria-label','开启圣诞树单手识别');cameraButton.style.cssText='position:fixed;right:20px;bottom:20px;border:1px solid #ffffff30;border-radius:50%;background:#25152780;color:white;width:44px;height:44px;z-index:4';cameraButton.onclick=cameraStart;document.body.append(cameraButton);
- return {update,cameraStart,get completed(){return stage==='COMPLETE'},get transitionFinished(){return journey.finished}};
+ return {update,cameraStart,get opening(){return journey.active},get completed(){return stage==='COMPLETE'},get transitionFinished(){return journey.finished}};
 }
