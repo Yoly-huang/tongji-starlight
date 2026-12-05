@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=2';
-import {createGiftJourney} from './gift-journey.js?v=release28';
+import {createGiftJourney} from './gift-journey.js?v=release29';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -30,12 +30,12 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  const dustScatter=new Float32Array(dustOriginal.length);for(let i=0;i<dustScatter.length;i+=3){const a=rand()*Math.PI*2,r=9.1*Math.sqrt(rand()),y=(rand()-.5)*12.2;dustScatter.set([Math.cos(a)*r,y,Math.sin(a)*r],i);}
  const cutoff={value:-100};
  const dustAttribute=pinkCloud.geometry.attributes.position;
- let scatterMix=0,lastDustMix=-1,lastDetection=0,handAnchor=null,focusType=0;
+ let scatterMix=0,lastDustMix=-1,lastDetection=0,handAnchor=null,spinVelocity=0,spinTarget=0,focusType=0;
  for(const n of nodes){if((n.o.isPoints||n.o.isLine||n.o.isLineSegments)&&n.o!==pinkCloud){n.o.material=n.o.material.clone();n.o.material.onBeforeCompile=shader=>{shader.uniforms.uCutoff=cutoff;shader.vertexShader='varying float vCutY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCutY=position.y;');shader.fragmentShader='uniform float uCutoff;varying float vCutY;\n'+shader.fragmentShader.replace('void main() {','void main() { if(vCutY<uCutoff)discard;');};}}
  pinkCloud.material.uniforms.uCutoff=cutoff;pinkCloud.material.vertexShader='uniform float uCutoff;\n'+pinkCloud.material.vertexShader.replace('gl_PointSize=aSize*uPixelRatio;','gl_PointSize=aSize*uPixelRatio;vAlpha*=smoothstep(uCutoff,uCutoff+.35,position.y);');pinkCloud.material.needsUpdate=true;
 
  const status={mode,stage,camera:'off',gesture:'none',hold:0};window.gestureStatus=status;
- function setMode(next){mode=next;focus=null;status.mode=next;}
+ function setMode(next){mode=next;focus=null;status.mode=next;if(next!=='SCATTER'){spinVelocity=0;spinTarget=0;handAnchor=null;}}
  function grab(){
   let best=null,dist=.65;tree.updateMatrixWorld(true);
   for(const p of photos){const v=p.getWorldPosition(new T.Vector3()).project(camera),d=Math.hypot(v.x,v.y);if(v.z<1&&d<dist){dist=d;best=p}}
@@ -60,21 +60,31 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   if(mode==='FOCUS'&&!backFist){hold=0;handAnchor=null;if(pinch>.55)setMode('SCATTER');status.gesture='photo';return}
   if(backFist){hold+=dt;status.gesture='back-fist';if(hold>=.85)trigger(now)}
   else{hold=0;status.gesture=folded?'palm-fist':pinch<.28?'pinch':open>1.7?'open':'neutral';
-   if(pinch<.28&&!folded)grab();else if(open>1.7)setMode('SCATTER');else if(folded)setMode('TREE');
+   if(pinch<.28&&!folded)grab();else if(open>1.7)setMode('SCATTER');else if(folded&&open<1.3)setMode('TREE');
   }
   status.hold=hold;
   if(mode==='SCATTER'){
    const x=lm[9].x,y=lm[9].y;
    const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.08);
    // Respond across the central palm area as well as at the screen edges.
-   turn-=dead((x-.5)*2)*dt*3.2;
+   spinTarget=-dead((x-.5)*2)*5.5;
    tilt=clamp(tilt-dead((y-.5)*2)*dt*1.8,-1.05,1.05);
    if(handAnchor&&dt>0&&dt<.1){
-    turn-=clamp(x-handAnchor.x,-.18,.18)*7.5;
+    const swipe=clamp(x-handAnchor.x,-.18,.18);
+    if(Math.abs(swipe)>.004)spinVelocity=clamp(-swipe/Math.max(dt,.016)*2.2,-3.8,3.8);
     tilt=clamp(tilt-clamp(y-handAnchor.y,-.18,.18)*3.8,-1.05,1.05);
    }
    handAnchor={x,y};
   }else handAnchor=null;
+ }
+ function advanceSpin(dt,now){
+  if(stage!=='FREE'||mode!=='SCATTER')return;
+  const tracked=lastHand>0&&now-lastHand<250;
+  const target=tracked?spinTarget:0;
+  // Hold an off-centre palm to keep turning; a swipe leaves a short inertial glide.
+  const damping=tracked&&Math.abs(target)>.12?7:1.15;
+  spinVelocity+=(target-spinVelocity)*(1-Math.exp(-dt*damping));
+  turn+=spinVelocity*dt;
  }
  async function cameraStart(){
   if(starting||status.camera==='on')return;starting=true;status.camera='loading';preview.loading();
@@ -169,6 +179,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   if(previewAt!==null&&!previewStarted){trigger(now);previewStarted=true;}
   const dt=Math.min((now-lastFrame)/1000||.016,.05);lastFrame=now;
   const video=document.querySelector('#camera');if(detector&&now-lastDetection>=33&&video.readyState>=2&&video.currentTime!==lastVideo){lastDetection=now;lastVideo=video.currentTime;try{const result=detector.detectForVideo(video,now);preview.update(result.landmarks?.[0]);readHand(result,now)}catch(e){status.error=String(e)}}
+  advanceSpin(dt,now);
   if(lastHand&&now-lastHand>220){hold=0;status.hold=0}
   const blending=1-Math.exp(-dt*(stage==='GATHER'?9:5));scatterMix=T.MathUtils.lerp(scatterMix,mode==='SCATTER'||mode==='FOCUS'?1:0,blending);
   if(stage==='FREE'||stage==='GATHER'){

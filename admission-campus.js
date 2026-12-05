@@ -2,7 +2,7 @@ import {createCampusFinale} from './campus-finale.js?v=27';
 import {createCameraPreview} from './camera-preview.js?v=2';
 import {prepareAssembly} from './campus-assembly.js';
 import {createCampusGroup} from './campus-v35/create-campus.js';
-import {addMagic} from './admission-magic.js?v=release28';
+import {addMagic} from './admission-magic.js?v=release29';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
