@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=34';
-import {createGiftJourney} from './gift-journey.js?v=release34';
+import {createGiftJourney} from './gift-journey.js?v=release35';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -10,7 +10,8 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  let gatherDuration=0;let mode='TREE',focus=null,turn=0,tilt=0,hold=0,lastHand=0,lastFrame=0,start=0,stage='FREE',starting=false,detector=null,lastVideo=-1;
  let seed=791;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
  const nodes=tree.children.map(o=>({o,home:o.position.clone(),scale:o.scale.clone(),visible:o.visible,scatter:new T.Vector3((rand()-.5)*16,(rand()-.5)*11,(rand()-.5)*9)}));
- for(let i=0;i<nodes.length;i++){const n=nodes[i],a=i*2.399963,r=2.8+5.6*Math.sqrt(rand());n.scatter.set(Math.cos(a)*r,(rand()-.5)*11.2,Math.sin(a)*r);if(n.o.isPoints)n.scatter.set(0,0,0);n.rotation=n.o.quaternion.clone();if(n.o.material)n.opacity=n.o.material.opacity;}
+ const spreadW=(camera.right-camera.left)*.58,spreadH=(camera.top-camera.bottom)*.58,spreadD=Math.max(8,spreadW*.78);
+ for(let i=0;i<nodes.length;i++){const n=nodes[i];n.scatter.set((rand()*2-1)*spreadW,(rand()*2-1)*spreadH,(rand()*2-1)*spreadD);n.depthScale=.65+1.0*(n.scatter.z/spreadD+1)/2;if(n.o.isPoints)n.scatter.set(0,0,0);n.rotation=n.o.quaternion.clone();if(n.o.material)n.opacity=n.o.material.opacity;}
 
  // Dissolve actual book surfaces into luminous flecks instead of shrinking solid books.
  for(const n of nodes){n.dissolve={value:0};if(!n.o.isGroup)continue;n.o.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material=mesh.material.clone();mesh.material.onBeforeCompile=shader=>{
@@ -27,7 +28,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  };mesh.material.needsUpdate=true;});}
 
  const dustOriginal=pinkCloud.geometry.attributes.position.array.slice();
- const dustScatter=new Float32Array(dustOriginal.length);for(let i=0;i<dustScatter.length;i+=3){const a=rand()*Math.PI*2,r=9.1*Math.sqrt(rand()),y=(rand()-.5)*12.2;dustScatter.set([Math.cos(a)*r,y,Math.sin(a)*r],i);}
+ const dustScatter=new Float32Array(dustOriginal.length);for(let i=0;i<dustScatter.length;i+=3){dustScatter.set([(rand()*2-1)*spreadW*1.15,(rand()*2-1)*spreadH*1.15,(rand()*2-1)*spreadD],i);}
  const cutoff={value:-100};
  const dustAttribute=pinkCloud.geometry.attributes.position;
  let scatterMix=0,lastDustMix=-1,lastDetection=0,handAnchor=null,spinVelocity=0,spinTarget=0,focusType=0;
@@ -197,7 +198,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   if(lastHand&&now-lastHand>220){hold=0;status.hold=0}
   const blending=1-Math.exp(-dt*(stage==='GATHER'?9:5));scatterMix=T.MathUtils.lerp(scatterMix,mode==='SCATTER'||mode==='FOCUS'?1:0,blending);
   if(stage==='FREE'||stage==='GATHER'){
-   for(const n of nodes){if(n.o===focus)continue;n.o.position.lerp(mode==='SCATTER'||mode==='FOCUS'?n.scatter:n.home,blending);n.o.scale.lerp(scaleTarget.copy(n.scale).multiplyScalar(photos.includes(n.o)&&mode==='SCATTER'?2.05:mode==='FOCUS'?.8:1),blending);if(n.o.isLine||n.o.isLineSegments||n.o.isSprite)n.o.material.opacity=n.opacity*(1-scatterMix*.96);if(n.o.isGroup)n.o.quaternion.slerp(n.rotation,blending);}
+   for(const n of nodes){if(n.o===focus)continue;n.o.position.lerp(mode==='SCATTER'||mode==='FOCUS'?n.scatter:n.home,blending);n.o.scale.lerp(scaleTarget.copy(n.scale).multiplyScalar(photos.includes(n.o)&&mode==='SCATTER'?2.05:mode==='FOCUS'?.8:mode==='SCATTER'?n.depthScale:1),blending);if(n.o.isLine||n.o.isLineSegments||n.o.isSprite||(n.o.isPoints&&n.o!==pinkCloud))n.o.material.opacity=n.opacity*(1-scatterMix);if(n.o.isGroup)n.o.quaternion.slerp(n.rotation,blending);}
 
    if(Math.abs(lastDustMix-scatterMix)>.00005){for(let i=0;i<dustOriginal.length;i++)dustAttribute.array[i]=T.MathUtils.lerp(dustOriginal[i],dustScatter[i],scatterMix);dustAttribute.needsUpdate=true;lastDustMix=scatterMix;}
    const rotationBlend=stage==='FREE'&&mode==='SCATTER'?1-Math.exp(-dt*35):blending;tree.rotation.y=T.MathUtils.lerp(tree.rotation.y,turn,rotationBlend);tree.rotation.x=T.MathUtils.lerp(tree.rotation.x,stage==='FREE'&&mode!=='TREE'?tilt:0,rotationBlend);
