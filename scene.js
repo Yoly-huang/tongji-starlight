@@ -1,4 +1,4 @@
-import {installInteraction} from './interaction.js?v=release27final';
+import {installInteraction} from './interaction.js?v=release28';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';

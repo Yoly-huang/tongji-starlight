@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=2';
-import {createGiftJourney} from './gift-journey.js?v=release27final';
+import {createGiftJourney} from './gift-journey.js?v=release28';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -10,7 +10,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  let gatherDuration=0;let mode='TREE',focus=null,turn=0,tilt=0,hold=0,lastHand=0,lastFrame=0,start=0,stage='FREE',starting=false,detector=null,lastVideo=-1;
  let seed=791;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
  const nodes=tree.children.map(o=>({o,home:o.position.clone(),scale:o.scale.clone(),visible:o.visible,scatter:new T.Vector3((rand()-.5)*16,(rand()-.5)*11,(rand()-.5)*9)}));
- for(let i=0;i<nodes.length;i++){const n=nodes[i],a=i*2.399963,r=2.2+4.3*Math.sqrt(rand());n.scatter.set(Math.cos(a)*r,(rand()-.5)*9,Math.sin(a)*r);if(n.o.isPoints)n.scatter.set(0,0,0);n.rotation=n.o.quaternion.clone();if(n.o.material)n.opacity=n.o.material.opacity;}
+ for(let i=0;i<nodes.length;i++){const n=nodes[i],a=i*2.399963,r=2.8+5.6*Math.sqrt(rand());n.scatter.set(Math.cos(a)*r,(rand()-.5)*11.2,Math.sin(a)*r);if(n.o.isPoints)n.scatter.set(0,0,0);n.rotation=n.o.quaternion.clone();if(n.o.material)n.opacity=n.o.material.opacity;}
 
  // Dissolve actual book surfaces into luminous flecks instead of shrinking solid books.
  for(const n of nodes){n.dissolve={value:0};if(!n.o.isGroup)continue;n.o.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material=mesh.material.clone();mesh.material.onBeforeCompile=shader=>{
@@ -27,7 +27,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  };mesh.material.needsUpdate=true;});}
 
  const dustOriginal=pinkCloud.geometry.attributes.position.array.slice();
- const dustScatter=new Float32Array(dustOriginal.length);for(let i=0;i<dustScatter.length;i+=3){const a=rand()*Math.PI*2,r=7.1*Math.sqrt(rand()),y=(rand()-.5)*10;dustScatter.set([Math.cos(a)*r,y,Math.sin(a)*r],i);}
+ const dustScatter=new Float32Array(dustOriginal.length);for(let i=0;i<dustScatter.length;i+=3){const a=rand()*Math.PI*2,r=9.1*Math.sqrt(rand()),y=(rand()-.5)*12.2;dustScatter.set([Math.cos(a)*r,y,Math.sin(a)*r],i);}
  const cutoff={value:-100};
  const dustAttribute=pinkCloud.geometry.attributes.position;
  let scatterMix=0,lastDustMix=-1,lastDetection=0,handAnchor=null,focusType=0;
@@ -63,7 +63,18 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
    if(pinch<.28&&!folded)grab();else if(open>1.7)setMode('SCATTER');else if(folded)setMode('TREE');
   }
   status.hold=hold;
-  if(mode==='SCATTER'){const x=lm[9].x,y=lm[9].y;const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.3);turn-=dead((x-.5)*2)*dt*1.4;if(handAnchor&&dt>0&&dt<.1){turn-=clamp(x-handAnchor.x,-.08,.08)*3.2;tilt=clamp(tilt-(y-handAnchor.y)*1.8,-.75,.75)}handAnchor={x,y}}else handAnchor=null;
+  if(mode==='SCATTER'){
+   const x=lm[9].x,y=lm[9].y;
+   const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.08);
+   // Respond across the central palm area as well as at the screen edges.
+   turn-=dead((x-.5)*2)*dt*3.2;
+   tilt=clamp(tilt-dead((y-.5)*2)*dt*1.8,-1.05,1.05);
+   if(handAnchor&&dt>0&&dt<.1){
+    turn-=clamp(x-handAnchor.x,-.18,.18)*7.5;
+    tilt=clamp(tilt-clamp(y-handAnchor.y,-.18,.18)*3.8,-1.05,1.05);
+   }
+   handAnchor={x,y};
+  }else handAnchor=null;
  }
  async function cameraStart(){
   if(starting||status.camera==='on')return;starting=true;status.camera='loading';preview.loading();
@@ -164,7 +175,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
    for(const n of nodes){if(n.o===focus)continue;n.o.position.lerp(mode==='SCATTER'||mode==='FOCUS'?n.scatter:n.home,blending);n.o.scale.lerp(scaleTarget.copy(n.scale).multiplyScalar(photos.includes(n.o)&&mode==='SCATTER'?2.5:mode==='FOCUS'?.8:1),blending);if(n.o.isLine||n.o.isLineSegments||n.o.isSprite)n.o.material.opacity=n.opacity*(1-scatterMix*.96);if(n.o.isGroup)n.o.quaternion.slerp(n.rotation,blending);}
 
    if(Math.abs(lastDustMix-scatterMix)>.00005){for(let i=0;i<dustOriginal.length;i++)dustAttribute.array[i]=T.MathUtils.lerp(dustOriginal[i],dustScatter[i],scatterMix);dustAttribute.needsUpdate=true;lastDustMix=scatterMix;}
-   tree.rotation.y=T.MathUtils.lerp(tree.rotation.y,turn,blending);tree.rotation.x=T.MathUtils.lerp(tree.rotation.x,stage==='FREE'?tilt:0,blending);
+   const rotationBlend=stage==='FREE'&&mode==='SCATTER'?1-Math.exp(-dt*35):blending;tree.rotation.y=T.MathUtils.lerp(tree.rotation.y,turn,rotationBlend);tree.rotation.x=T.MathUtils.lerp(tree.rotation.x,stage==='FREE'?tilt:0,rotationBlend);
    if(focus){const pose=focusPoses[focusType];tree.updateMatrixWorld(true);camera.updateMatrixWorld();focusTarget.set(pose[0],pose[1],-17).applyMatrix4(camera.matrixWorld);tree.worldToLocal(focusTarget);const a=1-Math.exp(-dt*8);focus.position.lerp(focusTarget,a);const base=nodes.find(n=>n.o===focus).scale;focus.scale.lerp(scaleTarget.copy(base).multiplyScalar(pose[2]),a);focusRotation.copy(tree.getWorldQuaternion(inverseRotation)).invert().multiply(camera.quaternion).multiply(rollRotation.setFromAxisAngle(zAxis,pose[3]));focus.quaternion.slerp(focusRotation,a)}
   }
   if(!['FREE','SEALED','COMPLETE'].includes(stage))story(previewAt===null?now:start+Number(previewAt)*1000,previewAt===null?dt:0);
