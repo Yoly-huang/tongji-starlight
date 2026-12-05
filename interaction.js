@@ -1,5 +1,5 @@
 import {createCameraPreview} from './camera-preview.js?v=2';
-import {createGiftJourney} from './gift-journey.js?v=release29';
+import {createGiftJourney} from './gift-journey.js?v=release30';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -35,7 +35,15 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  pinkCloud.material.uniforms.uCutoff=cutoff;pinkCloud.material.vertexShader='uniform float uCutoff;\n'+pinkCloud.material.vertexShader.replace('gl_PointSize=aSize*uPixelRatio;','gl_PointSize=aSize*uPixelRatio;vAlpha*=smoothstep(uCutoff,uCutoff+.35,position.y);');pinkCloud.material.needsUpdate=true;
 
  const status={mode,stage,camera:'off',gesture:'none',hold:0};window.gestureStatus=status;
- function setMode(next){mode=next;focus=null;status.mode=next;if(next!=='SCATTER'){spinVelocity=0;spinTarget=0;handAnchor=null;}}
+ function setMode(next){
+  if(next==='TREE'&&mode!=='TREE'){
+   // Choose the nearest equivalent front angle, so multiple turns never rewind.
+   const shown=tree.rotation.y;
+   turn=shown-Math.atan2(Math.sin(shown),Math.cos(shown));tilt=0;
+  }
+  mode=next;focus=null;status.mode=next;
+  if(next!=='SCATTER'){spinVelocity=0;spinTarget=0;handAnchor=null;}
+ }
  function grab(){
   let best=null,dist=.65;tree.updateMatrixWorld(true);
   for(const p of photos){const v=p.getWorldPosition(new T.Vector3()).project(camera),d=Math.hypot(v.x,v.y);if(v.z<1&&d<dist){dist=d;best=p}}
@@ -167,8 +175,8 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  const focusPoses=[[0,.5,8,0],[-1.6,.7,7.5,.18],[1.3,0,8.5,-.12],[0,-.6,9,0]];
  let dragging=false,lastX=0,lastY=0;
  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY});
- addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(dragging&&stage==='FREE'&&mode!=='FOCUS'){turn+=(e.clientX-lastX)*.004;tilt=clamp(tilt+(e.clientY-lastY)*.002,-.7,.7);lastX=e.clientX;lastY=e.clientY}});
- addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c')cameraStart();if(k==='r')reset();if(stage!=='FREE')return;if(e.code==='Space'){e.preventDefault();setMode('TREE')}if(k==='z')setMode('SCATTER');if(k==='x')grab();if(k==='escape')setMode('SCATTER');if(k==='g')trigger(performance.now());if(k==='arrowleft')turn-=.12;if(k==='arrowright')turn+=.12;if(k==='arrowup')tilt-=.08;if(k==='arrowdown')tilt+=.08;});
+ addEventListener('pointerup',()=>dragging=false);addEventListener('pointermove',e=>{if(dragging&&stage==='FREE'&&mode==='SCATTER'){turn+=(e.clientX-lastX)*.004;tilt=clamp(tilt+(e.clientY-lastY)*.002,-.7,.7);lastX=e.clientX;lastY=e.clientY}});
+ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='c')cameraStart();if(k==='r')reset();if(stage!=='FREE')return;if(e.code==='Space'){e.preventDefault();setMode('TREE')}if(k==='z')setMode('SCATTER');if(k==='x')grab();if(k==='escape')setMode('SCATTER');if(k==='g')trigger(performance.now());if(mode!=='SCATTER')return;if(k==='arrowleft')turn-=.12;if(k==='arrowright')turn+=.12;if(k==='arrowup')tilt-=.08;if(k==='arrowdown')tilt+=.08;});
  const journey=createGiftJourney({gift,lid,scene,camera,glowTex,stopCamera:()=>{preview.hide();const v=document.querySelector('#camera');v.srcObject?.getTracks().forEach(t=>t.stop());detector?.close();detector=null;},onFinish:()=>{stage='COMPLETE';status.stage=stage;}});
  const giftOnly=new URLSearchParams(location.search).has('gift');let giftInitialized=false;
  const previewAt=new URLSearchParams(location.search).get("motionAt");let previewStarted=false;
@@ -178,7 +186,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   if(journey.active)return;
   if(previewAt!==null&&!previewStarted){trigger(now);previewStarted=true;}
   const dt=Math.min((now-lastFrame)/1000||.016,.05);lastFrame=now;
-  const video=document.querySelector('#camera');if(detector&&now-lastDetection>=33&&video.readyState>=2&&video.currentTime!==lastVideo){lastDetection=now;lastVideo=video.currentTime;try{const result=detector.detectForVideo(video,now);preview.update(result.landmarks?.[0]);readHand(result,now)}catch(e){status.error=String(e)}}
+  const video=document.querySelector('#camera');if(detector&&now-lastDetection>=33&&video.readyState>=2&&video.currentTime!==lastVideo){lastDetection=now;lastVideo=video.currentTime;try{const detectStart=performance.now();const result=detector.detectForVideo(video,now);status.detectMs=performance.now()-detectStart;preview.update(result.landmarks?.[0]);readHand(result,now)}catch(e){status.error=String(e)}}
   advanceSpin(dt,now);
   if(lastHand&&now-lastHand>220){hold=0;status.hold=0}
   const blending=1-Math.exp(-dt*(stage==='GATHER'?9:5));scatterMix=T.MathUtils.lerp(scatterMix,mode==='SCATTER'||mode==='FOCUS'?1:0,blending);
@@ -186,7 +194,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
    for(const n of nodes){if(n.o===focus)continue;n.o.position.lerp(mode==='SCATTER'||mode==='FOCUS'?n.scatter:n.home,blending);n.o.scale.lerp(scaleTarget.copy(n.scale).multiplyScalar(photos.includes(n.o)&&mode==='SCATTER'?2.5:mode==='FOCUS'?.8:1),blending);if(n.o.isLine||n.o.isLineSegments||n.o.isSprite)n.o.material.opacity=n.opacity*(1-scatterMix*.96);if(n.o.isGroup)n.o.quaternion.slerp(n.rotation,blending);}
 
    if(Math.abs(lastDustMix-scatterMix)>.00005){for(let i=0;i<dustOriginal.length;i++)dustAttribute.array[i]=T.MathUtils.lerp(dustOriginal[i],dustScatter[i],scatterMix);dustAttribute.needsUpdate=true;lastDustMix=scatterMix;}
-   const rotationBlend=stage==='FREE'&&mode==='SCATTER'?1-Math.exp(-dt*35):blending;tree.rotation.y=T.MathUtils.lerp(tree.rotation.y,turn,rotationBlend);tree.rotation.x=T.MathUtils.lerp(tree.rotation.x,stage==='FREE'?tilt:0,rotationBlend);
+   const rotationBlend=stage==='FREE'&&mode==='SCATTER'?1-Math.exp(-dt*35):blending;tree.rotation.y=T.MathUtils.lerp(tree.rotation.y,turn,rotationBlend);tree.rotation.x=T.MathUtils.lerp(tree.rotation.x,stage==='FREE'&&mode!=='TREE'?tilt:0,rotationBlend);
    if(focus){const pose=focusPoses[focusType];tree.updateMatrixWorld(true);camera.updateMatrixWorld();focusTarget.set(pose[0],pose[1],-17).applyMatrix4(camera.matrixWorld);tree.worldToLocal(focusTarget);const a=1-Math.exp(-dt*8);focus.position.lerp(focusTarget,a);const base=nodes.find(n=>n.o===focus).scale;focus.scale.lerp(scaleTarget.copy(base).multiplyScalar(pose[2]),a);focusRotation.copy(tree.getWorldQuaternion(inverseRotation)).invert().multiply(camera.quaternion).multiply(rollRotation.setFromAxisAngle(zAxis,pose[3]));focus.quaternion.slerp(focusRotation,a)}
   }
   if(!['FREE','SEALED','COMPLETE'].includes(stage))story(previewAt===null?now:start+Number(previewAt)*1000,previewAt===null?dt:0);

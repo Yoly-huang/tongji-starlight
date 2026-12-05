@@ -1,4 +1,4 @@
-import {installInteraction} from './interaction.js?v=release29';
+import {installInteraction} from './interaction.js?v=release30';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -188,7 +188,23 @@ for(let i=0;i<420;i++){snowPositions[i*3]=(Math.random()-.5)*38;snowPositions[i*
 snowGeo.setAttribute('position',new T.BufferAttribute(snowPositions,3));
 const snowMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0},fade:{value:1}},vertexShader:`uniform float time;varying float a;void main(){vec3 p=position;float seed=fract(sin(position.x*127.1+position.z*311.7)*43758.5453);p.y=mod(p.y+13.-time*(.22+seed*.38),26.)-13.;p.x+=sin(time*.3+position.y)*.28;a=.2+seed*.35;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=1.2+seed*2.;}`,fragmentShader:`uniform float fade;varying float a;void main(){float r=length(gl_PointCoord-.5);float opacity=(1.-smoothstep(.1,.5,r))*a*fade;if(opacity<.01)discard;gl_FragColor=vec4(.92,.95,1.,opacity);}`});
 const snow=new T.Points(snowGeo,snowMat);snow.frustumCulled=false;scene.add(snow);
-const perfTest=new URLSearchParams(location.search).has('perf');const perfRows=[];let previousTick=0;function animate(t){const cpuStart=performance.now();if(interaction.transitionFinished)return;requestAnimationFrame(animate);pinkMaterial.uniforms.uTime.value=t*.001;for(const a of shimmer)a.sp.material.opacity=a.base*(.8+.2*Math.sin(t*.0012+a.phase));interaction.update(t);snowMat.uniforms.time.value=t*.001;snowMat.uniforms.fade.value+=( (window.gestureStatus.stage==='FREE'?1:0)-snowMat.uniforms.fade.value)*.04;if(!interaction.completed)composer.render();if(perfTest){perfRows.push({stage:window.gestureStatus.stage,dt:previousTick?t-previousTick:0,cpu:performance.now()-cpuStart});previousTick=t;if(perfRows.length%180===0){const rows=perfRows.slice(-180),cpu=rows.map(r=>r.cpu).sort((a,b)=>a-b),dt=rows.map(r=>r.dt).sort((a,b)=>a-b);console.log('PERF',JSON.stringify({stage:window.gestureStatus.stage,cpu50:cpu[90],cpu95:cpu[171],dt95:dt[171],max:dt[179]}));perfRows.length=0;}}}
+// Wait through warmup, then lower pixel workload only after sustained slow frames.
+let qualityStart=0,qualityFrames=0,qualitySlow=0,qualityLast=0;
+function trackRenderBudget(t){
+ if(!qualityStart)qualityStart=t;
+ const frame=qualityLast?t-qualityLast:0;qualityLast=t;
+ if(t-qualityStart<5000||document.hidden||frame<=0||frame>150)return;
+ qualityFrames++;if(frame>24)qualitySlow++;
+ if(qualityFrames>=180){
+  const ratio=renderer.getPixelRatio();
+  if(qualitySlow/qualityFrames>.35&&ratio>.8){
+   const next=Math.max(.8,ratio-.15);renderer.setPixelRatio(next);composer.setPixelRatio(next);
+   if(new URLSearchParams(location.search).has('perf'))console.log('QUALITY',JSON.stringify({pixelRatio:next,slowFrames:qualitySlow}));
+  }
+  qualityFrames=0;qualitySlow=0;
+ }
+}
+const perfTest=new URLSearchParams(location.search).has('perf');const perfRows=[];let previousTick=0;function animate(t){const cpuStart=performance.now();if(interaction.transitionFinished)return;requestAnimationFrame(animate);trackRenderBudget(t);pinkMaterial.uniforms.uTime.value=t*.001;for(const a of shimmer)a.sp.material.opacity=a.base*(.8+.2*Math.sin(t*.0012+a.phase));interaction.update(t);snowMat.uniforms.time.value=t*.001;snowMat.uniforms.fade.value+=( (window.gestureStatus.stage==='FREE'?1:0)-snowMat.uniforms.fade.value)*.04;if(!interaction.completed)composer.render();if(perfTest){perfRows.push({stage:window.gestureStatus.stage,dt:previousTick?t-previousTick:0,detect:window.gestureStatus.detectMs||0,cpu:performance.now()-cpuStart});previousTick=t;if(perfRows.length%180===0){const rows=perfRows.slice(-180),cpu=rows.map(r=>r.cpu).sort((a,b)=>a-b),dt=rows.map(r=>r.dt).sort((a,b)=>a-b);console.log('PERF',JSON.stringify({stage:window.gestureStatus.stage,mode:window.gestureStatus.mode,detectMs:window.gestureStatus.detectMs||0,pixelRatio:renderer.getPixelRatio(),cpu50:cpu[90],cpu95:cpu[171],dt95:dt[171],max:dt[179]}));perfRows.length=0;}}}
 requestAnimationFrame(animate);window.treeReady=true;window.treeStats={heroObjects:objects.length,photos:photos.length};
 if(new URLSearchParams(location.search).has('inspect')){const target=objects.find(o=>o.userData.id==='O11');for(const ch of tree.children)ch.visible=ch===target;camera.position.x=target.position.x;camera.position.y=target.position.y;const h=1.6,a=innerWidth/innerHeight;camera.left=-h*a;camera.right=h*a;camera.top=h;camera.bottom=-h;camera.updateProjectionMatrix();}
 
