@@ -3,7 +3,7 @@ export function createHandTracker(onResult,onError=console.error){
  return {
   async start(){
    closed=false;
-   worker=new Worker(new URL('./hand-worker.js?v=release46',import.meta.url));
+   worker=new Worker(new URL('./hand-worker.js?v=release47',import.meta.url));
    await new Promise((resolve,reject)=>{
     const timeout=setTimeout(()=>reject(new Error('Hand tracker startup timed out')),45000);
     worker.onerror=e=>{clearTimeout(timeout);busy=false;const error=new Error(e.message);if(ready)onError(error);else reject(error);};

@@ -1,5 +1,5 @@
-import './restart-tree.js?v=release46';
-import {installInteraction} from './interaction.js?v=release46';
+import './restart-tree.js?v=release47';
+import {installInteraction} from './interaction.js?v=release47';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';

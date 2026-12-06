@@ -1,6 +1,6 @@
-import {createHandTracker} from './hand-tracker.js?v=release46';
+import {createHandTracker} from './hand-tracker.js?v=release47';
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release46';
+import {createGiftJourney} from './gift-journey.js?v=release47';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
