@@ -1,11 +1,11 @@
-import {createUpwardSwipe} from './upward-swipe.js?v=release45';
+import {createUpwardSwipe} from './upward-swipe.js?v=release46';
 import {installGalaxy,createStarRing} from './galaxy-atmosphere.js?v=25';
 import * as T from 'three';
 export function createGiftJourney({gift,lid,scene,camera,glowTex,stopCamera,onFinish}){
  const galaxy=installGalaxy(scene,0),starRing=createStarRing(scene);
  let zoomStart=1;const auditFrames=[];let auditLast=0;let phase='WAIT',start=0,ready=false,handEnabled=false;
  const upwardSwipe=createUpwardSwipe();
- const frame=document.createElement('iframe');frame.title='录取通知书与梦幻校园';frame.src='admission-review.html?journey=1&rev=release45';frame.allow='camera';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:10';document.body.append(frame);
+ const frame=document.createElement('iframe');frame.title='录取通知书与梦幻校园';frame.src='admission-review.html?journey=1&rev=release46';frame.allow='camera';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:10';document.body.append(frame);
 
  window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.type==='admission-ready')ready=true;});
  const particles=new Float32Array(4800*3),geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(particles,3));

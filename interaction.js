@@ -1,6 +1,6 @@
-import {createHandTracker} from './hand-tracker.js?v=release45';
+import {createHandTracker} from './hand-tracker.js?v=release46';
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release45';
+import {createGiftJourney} from './gift-journey.js?v=release46';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -112,7 +112,7 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  function advanceSpin(dt,now){
   if(stage!=='FREE'||mode!=='SCATTER')return;
   // Roughly one turn per nine seconds, independent of camera cadence or hand jitter.
-  spinTarget=-.70;
+  spinTarget=-.75;
   spinVelocity+=(spinTarget-spinVelocity)*(1-Math.exp(-dt*5));
   turn+=spinVelocity*dt;
  }
