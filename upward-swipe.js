@@ -1,9 +1,9 @@
-// First establish a resting open hand, then accept a deliberate upward stroke.
+// Ignore initial acquisition, then detect displacement without requiring a held pose.
 export function createUpwardSwipe(){
  let samples=[],lastOpen=null,fired=false,armed=false,anchor=null,pending=null;
  const clear=()=>{samples=[];armed=false;anchor=null;pending=null;};
  const reset=()=>{clear();lastOpen=null;fired=false;};
- return {reset,update(lm,now){
+ return {reset,get status(){return {armed,pending:!!pending,fired,samples:samples.length};},update(lm,now){
   if(fired)return false;
   if(!lm){if(lastOpen!==null&&now-lastOpen>350)clear();return false;}
   const distance=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y,(lm[a].z||0)-(lm[b].z||0));
@@ -17,9 +17,8 @@ export function createUpwardSwipe(){
   const y=(lm[0].y+lm[5].y+lm[9].y+lm[17].y)/4;
   const point={x,y,t:now};
   if(!armed){
-   const tolerance=Math.max(.025,Math.min(.045,palm*.30));
-   if(!anchor||Math.hypot(x-anchor.x,y-anchor.y)>tolerance)anchor=point;
-   if(now-anchor.t>=180){armed=true;samples=[point];}
+   if(!anchor)anchor=point;
+   if(now-anchor.t>=220){armed=true;samples=[point];}
    return false;
   }
   samples=samples.filter(p=>now-p.t<=650);

@@ -3,7 +3,7 @@ export function createHandTracker(onResult,onError=console.error){
  return {
   async start(){
    closed=false;
-   worker=new Worker(new URL('./hand-worker.js?v=release47',import.meta.url));
+   worker=new Worker(new URL('./hand-worker.js?v=release48',import.meta.url));
    await new Promise((resolve,reject)=>{
     const timeout=setTimeout(()=>reject(new Error('Hand tracker startup timed out')),45000);
     worker.onerror=e=>{clearTimeout(timeout);busy=false;const error=new Error(e.message);if(ready)onError(error);else reject(error);};
@@ -18,12 +18,13 @@ export function createHandTracker(onResult,onError=console.error){
   async submit(video,timestamp){
    if(closed||busy||!ready||!worker||document.hidden)return;
    busy=true;
+   frameTimer=setTimeout(()=>{if(!closed)onError(new Error("手势画面处理超时，请点击手势按钮重试"));},4000);
    try{
     const bitmap=await createImageBitmap(video);
     if(closed){bitmap.close();return;}
     worker.postMessage({type:'frame',bitmap,timestamp},[bitmap]);
-    frameTimer=setTimeout(()=>{if(!closed){busy=false;onError(new Error('手势识别超时，请点击手势按钮重试'));}},4000);
-   }catch(error){busy=false;if(!closed)onError(error);}
+
+   }catch(error){clearTimeout(frameTimer);busy=false;if(!closed)onError(error);}
   },
   close(){clearTimeout(frameTimer);closed=true;ready=false;busy=false;worker?.terminate();worker=null;}
  };
