@@ -1,13 +1,12 @@
-import {createHandTracker} from './hand-tracker.js?v=release39';
+import {createHandTracker} from './hand-tracker.js?v=release40';
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release39';
+import {createGiftJourney} from './gift-journey.js?v=release40';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Free interaction never advances on a timer. Only the explicit back-fist event commits.
 export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,glowTex}){
  const preview=createCameraPreview();
- const perfSpin=new URLSearchParams(location.search).has('perfSpin');
  const clamp=T.MathUtils.clamp,smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
  let gatherDuration=0;let mode='TREE',focus=null,turn=0,tilt=0,hold=0,lastHand=0,lastFrame=0,start=0,stage='FREE',starting=false,detector=null,lastVideo=-1;
  let seed=791;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
@@ -81,27 +80,14 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
    if(pinch<.28&&!folded)grab();else if(open>1.7)setMode('SCATTER');else if(folded&&open<1.3)setMode('TREE');
   }
   status.hold=hold;
-  if(mode==='SCATTER'){
-   const x=lm[9].x,y=lm[9].y;
-   const dead=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.08);
-   // Respond across the central palm area as well as at the screen edges.
-   spinTarget=-dead((x-.5)*2)*5.1;
-   tilt=clamp(tilt-dead((y-.5)*2)*dt*1.8,-1.05,1.05);
-   if(handAnchor&&dt>0&&dt<.1){
-    const swipe=clamp(x-handAnchor.x,-.18,.18);
-    if(Math.abs(swipe)>.004)spinVelocity=clamp(-swipe/Math.max(dt,.016)*2.05,-3.5,3.5);
-    tilt=clamp(tilt-clamp(y-handAnchor.y,-.18,.18)*3.8,-1.05,1.05);
-   }
-   handAnchor={x,y};
-  }else handAnchor=null;
+  // Hand position never drives rotation: open palm scatters, fist gathers.
+  handAnchor=null;
  }
  function advanceSpin(dt,now){
   if(stage!=='FREE'||mode!=='SCATTER')return;
-  const tracked=lastHand>0&&now-lastHand<250;
-  const target=tracked?spinTarget:0;
-  // Hold an off-centre palm to keep turning; a swipe leaves a short inertial glide.
-  const damping=tracked&&Math.abs(target)>.12?7.8:1.15;
-  spinVelocity+=(target-spinVelocity)*(1-Math.exp(-dt*damping));
+  // Roughly one turn per ten seconds, independent of camera cadence or hand jitter.
+  spinTarget=-.65;
+  spinVelocity+=(spinTarget-spinVelocity)*(1-Math.exp(-dt*5));
   turn+=spinVelocity*dt;
  }
  async function cameraStart(){
@@ -198,7 +184,6 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   const dt=Math.min((now-lastFrame)/1000||.016,.05);lastFrame=now;
   const video=document.querySelector('#camera');if(status.camera==='on'&&detector&&now-lastDetection>=33&&video.readyState>=2&&video.currentTime!==lastVideo){lastDetection=now;lastVideo=video.currentTime;detector.submit(video,now);}
   advanceSpin(dt,now);
-  if(perfSpin&&stage==='FREE'&&mode==='SCATTER')turn+=dt*1.2;
   if(lastHand&&now-lastHand>220){hold=0;status.hold=0}
   const blending=1-Math.exp(-dt*(stage==='GATHER'?9:5));scatterMix=T.MathUtils.lerp(scatterMix,mode==='SCATTER'||mode==='FOCUS'?1:0,blending);
   if(stage==='FREE'||stage==='GATHER'){
