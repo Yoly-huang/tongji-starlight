@@ -1,6 +1,6 @@
-import {createHandTracker} from './hand-tracker.js?v=release44';
+import {createHandTracker} from './hand-tracker.js?v=release45';
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release44';
+import {createGiftJourney} from './gift-journey.js?v=release45';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -13,6 +13,32 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  const nodes=tree.children.map(o=>({o,home:o.position.clone(),scale:o.scale.clone(),visible:o.visible,scatter:new T.Vector3((rand()-.5)*16,(rand()-.5)*11,(rand()-.5)*9)}));
  const spreadW=(camera.right-camera.left)*.58,spreadH=(camera.top-camera.bottom)*.58,spreadD=Math.max(8,spreadW*.78);
  for(let i=0;i<nodes.length;i++){const n=nodes[i];n.scatter.set((rand()*2-1)*spreadW,(rand()*2-1)*spreadH,(rand()*2-1)*spreadD);n.depthScale=.65+1.0*(n.scatter.z/spreadD+1)/2;if(n.o.isPoints)n.scatter.set(0,0,0);n.rotation=n.o.quaternion.clone();if(n.o.material)n.opacity=n.o.material.opacity;}
+
+ // Reserve a volume around each solid object once, not in the animation loop.
+ // Largest books first: open pages must never intersect a neighbouring cover.
+ tree.updateMatrixWorld(true);
+ const solids=nodes.filter(n=>n.o.isGroup).map(n=>{
+  const bounds=new T.Box3().setFromObject(n.o),size=bounds.getSize(new T.Vector3());
+  n.clearRadius=size.length()*.5*(photos.includes(n.o)?2.05:1.65)+.10;
+  return n;
+ }).sort((a,b)=>b.clearRadius-a.clearRadius);
+ const placed=[];let minimumClearance=Infinity;
+ for(const n of solids){
+  let best=n.scatter.clone(),bestGap=-Infinity;
+  for(let attempt=0;attempt<600;attempt++){
+   const candidate=attempt===0?n.scatter.clone():new T.Vector3((rand()*2-1)*spreadW,(rand()*2-1)*spreadH,(rand()*2-1)*spreadD);
+   let gap=Infinity;
+   for(const other of placed)gap=Math.min(gap,candidate.distanceTo(other.scatter)-n.clearRadius-other.clearRadius);
+   if(gap>bestGap){best.copy(candidate);bestGap=gap;}
+   if(gap>=0)break;
+  }
+  minimumClearance=Math.min(minimumClearance,bestGap);
+  n.scatter.copy(best);
+  n.depthScale=.65+(n.scatter.z/spreadD+1)/2;
+  placed.push(n);
+ }
+
+ document.body.dataset.scatterClearance=JSON.stringify({objects:placed.length,minimumClearance});
 
  // Dissolve actual book surfaces into luminous flecks instead of shrinking solid books.
  for(const n of nodes){n.dissolve={value:0};if(!n.o.isGroup)continue;n.o.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material=mesh.material.clone();mesh.material.onBeforeCompile=shader=>{
