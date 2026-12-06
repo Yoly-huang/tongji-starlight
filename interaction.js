@@ -1,11 +1,13 @@
+import {createHandTracker} from './hand-tracker.js?v=release39';
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release38';
+import {createGiftJourney} from './gift-journey.js?v=release39';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Free interaction never advances on a timer. Only the explicit back-fist event commits.
 export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,glowTex}){
  const preview=createCameraPreview();
+ const perfSpin=new URLSearchParams(location.search).has('perfSpin');
  const clamp=T.MathUtils.clamp,smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
  let gatherDuration=0;let mode='TREE',focus=null,turn=0,tilt=0,hold=0,lastHand=0,lastFrame=0,start=0,stage='FREE',starting=false,detector=null,lastVideo=-1;
  let seed=791;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
@@ -105,9 +107,9 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  async function cameraStart(){
   if(starting||status.camera==='on')return;starting=true;status.camera='loading';preview.loading();
   try{
-   if(!detector){const {FilesetResolver,HandLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm');const files=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm');const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:1});try{detector=await HandLandmarker.createFromOptions(files,opts('GPU'))}catch{detector=await HandLandmarker.createFromOptions(files,opts('CPU'))}}
+   if(!detector){detector=createHandTracker(data=>{status.detectMs=data.detectMs;preview.update(data.result.landmarks?.[0]);readHand(data.result,performance.now());},error=>{status.error=String(error);status.camera='error';detector?.close();detector=null;document.querySelector('#camera').srcObject?.getTracks().forEach(t=>t.stop());});await detector.start();status.tracker='worker';}
    const video=document.querySelector('#camera');video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});await video.play();preview.attach(video);status.camera='on';
-  }catch(e){preview.error(e);document.querySelector('#camera').srcObject?.getTracks().forEach(t=>t.stop());status.camera='error';status.error=String(e);console.error('Camera startup',e)}finally{starting=false}
+  }catch(e){detector?.close();detector=null;preview.error(e);document.querySelector('#camera').srcObject?.getTracks().forEach(t=>t.stop());status.camera='error';status.error=String(e);console.error('Camera startup',e)}finally{starting=false}
  }
  // A real hollow box with independent raised lid, metallic trim and satin bow.
  const gift=new T.Group();gift.visible=false;gift.position.set(1,-4.1,1);gift.rotation.set(.18,-.45,0);scene.add(gift);
@@ -194,8 +196,9 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
   if(journey.active)return;
   if(previewAt!==null&&!previewStarted){trigger(now);previewStarted=true;}
   const dt=Math.min((now-lastFrame)/1000||.016,.05);lastFrame=now;
-  const video=document.querySelector('#camera');if(detector&&now-lastDetection>=33&&video.readyState>=2&&video.currentTime!==lastVideo){lastDetection=now;lastVideo=video.currentTime;try{const detectStart=performance.now();const result=detector.detectForVideo(video,now);status.detectMs=performance.now()-detectStart;preview.update(result.landmarks?.[0]);readHand(result,now)}catch(e){status.error=String(e)}}
+  const video=document.querySelector('#camera');if(status.camera==='on'&&detector&&now-lastDetection>=33&&video.readyState>=2&&video.currentTime!==lastVideo){lastDetection=now;lastVideo=video.currentTime;detector.submit(video,now);}
   advanceSpin(dt,now);
+  if(perfSpin&&stage==='FREE'&&mode==='SCATTER')turn+=dt*1.2;
   if(lastHand&&now-lastHand>220){hold=0;status.hold=0}
   const blending=1-Math.exp(-dt*(stage==='GATHER'?9:5));scatterMix=T.MathUtils.lerp(scatterMix,mode==='SCATTER'||mode==='FOCUS'?1:0,blending);
   if(stage==='FREE'||stage==='GATHER'){

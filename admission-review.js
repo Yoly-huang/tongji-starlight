@@ -1,13 +1,13 @@
-import './restart-tree.js?v=release38';
+import './restart-tree.js?v=release39';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {GammaCorrectionShader} from 'three/addons/shaders/GammaCorrectionShader.js';
 import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
-import {installArrival} from './admission-arrival.js?v=release38';
+import {installArrival} from './admission-arrival.js?v=release39';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {installCampus} from './admission-campus.js?v=release38';
-import {buildDetails} from './admission-details.js?v=release38';
+import {installCampus} from './admission-campus.js?v=release39';
+import {buildDetails} from './admission-details.js?v=release39';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
