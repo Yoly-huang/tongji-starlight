@@ -1,11 +1,11 @@
-import {createUpwardSwipe} from './upward-swipe.js?v=release41';
+import {createUpwardSwipe} from './upward-swipe.js?v=release44';
 import {installGalaxy,createStarRing} from './galaxy-atmosphere.js?v=25';
 import * as T from 'three';
 export function createGiftJourney({gift,lid,scene,camera,glowTex,stopCamera,onFinish}){
  const galaxy=installGalaxy(scene,0),starRing=createStarRing(scene);
  let zoomStart=1;const auditFrames=[];let auditLast=0;let phase='WAIT',start=0,ready=false,handEnabled=false;
  const upwardSwipe=createUpwardSwipe();
- const frame=document.createElement('iframe');frame.title='录取通知书与梦幻校园';frame.src='admission-review.html?journey=1&rev=release41';frame.allow='camera';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:10';document.body.append(frame);
+ const frame=document.createElement('iframe');frame.title='录取通知书与梦幻校园';frame.src='admission-review.html?journey=1&rev=release44';frame.allow='camera';frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none;z-index:10';document.body.append(frame);
 
  window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.type==='admission-ready')ready=true;});
  const particles=new Float32Array(4800*3),geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(particles,3));
@@ -18,7 +18,7 @@ export function createGiftJourney({gift,lid,scene,camera,glowTex,stopCamera,onFi
  function hand(lm,now){if(phase!=='WAIT'||!gift.visible||!ready){upwardSwipe.reset();return;}if(upwardSwipe.update(lm,now)){handEnabled=true;trigger();}}
  window.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='n')trigger()});
  const btn=document.createElement('button');btn.textContent='开启礼盒';btn.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);border:1px solid #ffe3ca55;color:#fff2e3;background:#38283d88;border-radius:24px;padding:10px 24px;display:none;z-index:3';btn.onclick=trigger;document.body.append(btn);
- return {hand,get active(){return phase!=='WAIT'},get finished(){return phase==='DONE'},update(now,sealed){btn.style.display='none';btn.disabled=!ready;btn.textContent=ready?'托掌向上 · 开启礼盒':'星光准备中…';if(phase==='WAIT'||phase==='DONE')return;if(auditLast)auditFrames.push(now-auditLast);auditLast=now;const t=(now-start)/1000,q=T.MathUtils.smoothstep(t,0,1.1);camera.position.lerpVectors(homeCamera,cameraEnd,q);lookTarget.lerpVectors(homeLook,framingCenter,q);camera.lookAt(lookTarget);if(camera.isOrthographicCamera){const fitZoom=Math.min(2.3,(camera.right-camera.left)/5.2,(camera.top-camera.bottom)/6.2);camera.zoom=T.MathUtils.lerp(zoomStart,fitZoom,q);camera.updateProjectionMatrix();}lid.position.y=.94+q*1.8;lid.rotation.z=-q*.12;
+ return {hand,get status(){return {phase,ready}},get active(){return phase!=='WAIT'},get finished(){return phase==='DONE'},update(now,sealed){btn.style.display='none';btn.disabled=!ready;btn.textContent=ready?'托掌向上 · 开启礼盒':'星光准备中…';if(phase==='WAIT'||phase==='DONE')return;if(auditLast)auditFrames.push(now-auditLast);auditLast=now;const t=(now-start)/1000,q=T.MathUtils.smoothstep(t,0,1.1);camera.position.lerpVectors(homeCamera,cameraEnd,q);lookTarget.lerpVectors(homeLook,framingCenter,q);camera.lookAt(lookTarget);if(camera.isOrthographicCamera){const fitZoom=Math.min(2.3,(camera.right-camera.left)/5.2,(camera.top-camera.bottom)/6.2);camera.zoom=T.MathUtils.lerp(zoomStart,fitZoom,q);camera.updateProjectionMatrix();}lid.position.y=.94+q*1.8;lid.rotation.z=-q*.12;
  // A rising fountain remains visibly connected to the open box.
  const emit=T.MathUtils.smoothstep(t,.25,.8),fade=1-T.MathUtils.smoothstep(t,3.2,4.5);
  dust.material.opacity=emit*fade*.9;

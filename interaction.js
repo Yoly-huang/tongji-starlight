@@ -1,6 +1,6 @@
-import {createHandTracker} from './hand-tracker.js?v=release41';
+import {createHandTracker} from './hand-tracker.js?v=release44';
 import {createCameraPreview} from './camera-preview.js?v=37';
-import {createGiftJourney} from './gift-journey.js?v=release41';
+import {createGiftJourney} from './gift-journey.js?v=release44';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -85,15 +85,15 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  }
  function advanceSpin(dt,now){
   if(stage!=='FREE'||mode!=='SCATTER')return;
-  // Roughly one turn per ten seconds, independent of camera cadence or hand jitter.
-  spinTarget=-.65;
+  // Roughly one turn per nine seconds, independent of camera cadence or hand jitter.
+  spinTarget=-.70;
   spinVelocity+=(spinTarget-spinVelocity)*(1-Math.exp(-dt*5));
   turn+=spinVelocity*dt;
  }
  async function cameraStart(){
   if(starting||status.camera==='on')return;starting=true;status.camera='loading';preview.loading();
   try{
-   if(!detector){detector=createHandTracker(data=>{status.detectMs=data.detectMs;preview.update(data.result.landmarks?.[0]);readHand(data.result,performance.now());},error=>{status.error=String(error);status.camera='error';detector?.close();detector=null;document.querySelector('#camera').srcObject?.getTracks().forEach(t=>t.stop());});await detector.start();status.tracker='worker';}
+   if(!detector){detector=createHandTracker(data=>{status.detectMs=data.detectMs;status.results=(status.results||0)+1;status.hands=data.result.landmarks?.length||0;status.lastResult=performance.now();preview.update(data.result.landmarks?.[0]);readHand(data.result,performance.now());},error=>{status.error=String(error);status.camera='error';detector?.close();detector=null;document.querySelector('#camera').srcObject?.getTracks().forEach(t=>t.stop());});await detector.start();status.tracker='worker';}
    const video=document.querySelector('#camera');video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480},audio:false});await video.play();preview.attach(video);status.camera='on';
   }catch(e){detector?.close();detector=null;preview.error(e);document.querySelector('#camera').srcObject?.getTracks().forEach(t=>t.stop());status.camera='error';status.error=String(e);console.error('Camera startup',e)}finally{starting=false}
  }
@@ -178,6 +178,9 @@ export function installInteraction({tree,scene,camera,renderer,photos,pinkCloud,
  const previewAt=new URLSearchParams(location.search).get("motionAt");let previewStarted=false;
  function update(now){
   if(giftOnly&&!giftInitialized){giftInitialized=true;stage='SEALED';status.stage=stage;tree.visible=false;gift.visible=true;gift.position.set(0,0,0);gift.scale.setScalar(1);lid.position.set(0,.94,0);camera.position.set(0,1.1,9);camera.lookAt(0,0,0);camera.zoom=2.2;camera.updateProjectionMatrix();}
+  cameraButton.dataset.diagnostics=JSON.stringify({...status,gift:journey.status,videoReady:document.querySelector('#camera').readyState,resultAge:status.lastResult?Math.round(now-status.lastResult):null});
+  cameraButton.title=status.camera==='loading'?'正在启动摄像头与手势识别':status.camera==='error'?'手势启动失败，点击重试':status.camera==='on'?(status.hands?'已识别到手':'摄像头已开启，等待手势'):'开启单手识别（C）';
+  cameraButton.style.borderColor=status.camera==='error'?'#ffad66':status.camera==='on'&&status.hands?'#bdf5ce':'#ffffff30';
   journey.update(now,stage==='SEALED');
   if(journey.active)return;
   if(previewAt!==null&&!previewStarted){trigger(now);previewStarted=true;}
